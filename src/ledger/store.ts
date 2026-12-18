@@ -11,9 +11,12 @@ export interface Job extends Update {
 export class Ledger {
   readonly db: DatabaseSync;
 
-  constructor() {
-    mkdirSync('.milkrun', { recursive: true });
-    this.db = new DatabaseSync('.milkrun/ledger.db');
+  readonly root: string;
+
+  constructor(root = '.milkrun') {
+    this.root = root;
+    mkdirSync(root, { recursive: true });
+    this.db = new DatabaseSync(`${root}/ledger.db`);
     this.db.exec(`PRAGMA journal_mode=WAL;
       PRAGMA synchronous=FULL;
       CREATE TABLE IF NOT EXISTS jobs (

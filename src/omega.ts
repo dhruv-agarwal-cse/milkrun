@@ -16,8 +16,8 @@ function dispatcher(name: string): ModelProvider {
   };
 }
 
-export async function openCrew() {
-  const path = '.milkrun/omega.db';
+export async function openCrew(root: string) {
+  const path = `${root}/omega.db`;
   const runs = await SqliteDurableRunStore.open(path);
   const store = await SqliteOmegaDurableTaskJournalStore.open(path);
   const records = new Map((await runs.list()).map(run => [run.metadata?.job, run]));

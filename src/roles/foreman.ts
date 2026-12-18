@@ -34,7 +34,7 @@ export async function once<T>(ledger: Ledger, job: Job, step: Step<T>): Promise<
 export async function foreman(ledger: Ledger, repo: string, steps: Step[]) {
   const jobs = ledger.jobs(repo);
   const completed = jobs.filter(job => job.state === 'reported').length;
-  const crew = await openCrew();
+  const crew = await openCrew(ledger.root);
   try {
     for (const job of jobs) {
       if (job.state !== 'reported') await resume(job);

@@ -1,1 +1,39 @@
 {"ts":"2026-12-18T21:03:57.776Z","role":"Clerk","job":0,"step":"smoke","event":"done","detail":"claude-sonnet-4-6","cost_usd":0.000126}
+{"ts":"2026-12-18T21:07:56.397Z","role":"Fitter","job":1,"step":"fit","event":"started","detail":"attempt 1","cost_usd":0}
+{"ts":"2026-12-18T21:07:56.418Z","role":"Fitter","job":1,"step":"worktree","event":"started","detail":"attempt 2","cost_usd":0}
+{"ts":"2026-12-18T21:07:56.440Z","role":"Fitter","job":1,"step":"worktree","event":"done","detail":"attempt 2","cost_usd":0}
+{"ts":"2026-12-18T21:07:56.441Z","role":"Fitter","job":1,"step":"install","event":"started","detail":"attempt 3","cost_usd":0}
+{"ts":"2026-12-18T21:07:57.123Z","role":"Fitter","job":1,"step":"install","event":"done","detail":"attempt 3","cost_usd":0}
+{"ts":"2026-12-18T21:07:57.124Z","role":"Fitter","job":1,"step":"initial:build","event":"started","detail":"attempt 4","cost_usd":0}
+{"ts":"2026-12-18T21:07:57.649Z","role":"Fitter","job":1,"step":"initial:build","event":"done","detail":"attempt 4","cost_usd":0}
+{"ts":"2026-12-18T21:07:57.649Z","role":"Fitter","job":1,"step":"initial:test","event":"started","detail":"attempt 5","cost_usd":0}
+{"ts":"2026-12-18T21:07:58.573Z","role":"Fitter","job":1,"step":"initial:test","event":"done","detail":"attempt 5","cost_usd":0}
+{"ts":"2026-12-18T21:07:58.573Z","role":"Fitter","job":1,"step":"tirion:migration","event":"started","detail":"attempt 6","cost_usd":0}
+{"ts":"2026-12-18T21:07:58.626Z","role":"Fitter","job":1,"step":"tirion:migration","event":"call","detail":"Tirion exit 1","cost_usd":0}
+{"ts":"2026-12-18T21:07:58.626Z","role":"Fitter","job":1,"step":"tirion:migration","event":"done","detail":"attempt 6","cost_usd":0}
+{"ts":"2026-12-18T21:07:58.690Z","role":"Fitter","job":1,"step":"fit","event":"done","detail":"attempt 1","cost_usd":0}
+{"ts":"2026-12-18T21:09:13.482Z","role":"Fitter","job":1,"step":"fit","event":"started","detail":"attempt 1","cost_usd":0}
+{"ts":"2026-12-18T21:09:13.505Z","role":"Fitter","job":1,"step":"worktree","event":"started","detail":"attempt 2","cost_usd":0}
+{"ts":"2026-12-18T21:09:13.539Z","role":"Fitter","job":1,"step":"worktree","event":"done","detail":"attempt 2","cost_usd":0}
+{"ts":"2026-12-18T21:09:13.540Z","role":"Fitter","job":1,"step":"install","event":"started","detail":"attempt 3","cost_usd":0}
+{"ts":"2026-12-18T21:09:14.544Z","role":"Fitter","job":1,"step":"install","event":"done","detail":"attempt 3","cost_usd":0}
+{"ts":"2026-12-18T21:09:14.545Z","role":"Fitter","job":1,"step":"initial:build","event":"started","detail":"attempt 4","cost_usd":0}
+{"ts":"2026-12-18T21:09:15.129Z","role":"Fitter","job":1,"step":"initial:build","event":"done","detail":"attempt 4","cost_usd":0}
+{"ts":"2026-12-18T21:09:15.129Z","role":"Fitter","job":1,"step":"initial:test","event":"started","detail":"attempt 5","cost_usd":0}
+{"ts":"2026-12-18T21:09:15.779Z","role":"Fitter","job":1,"step":"initial:test","event":"done","detail":"attempt 5","cost_usd":0}
+{"ts":"2026-12-18T21:09:15.779Z","role":"Fitter","job":1,"step":"tirion:migration","event":"started","detail":"attempt 6","cost_usd":0}
+{"ts":"2026-12-18T21:09:36.965Z","role":"Fitter","job":1,"step":"tirion:migration","event":"call","detail":"Migration returned","cost_usd":0}
+{"ts":"2026-12-18T21:09:36.965Z","role":"Fitter","job":1,"step":"tirion:migration","event":"done","detail":"attempt 6","cost_usd":0}
+{"ts":"2026-12-18T21:09:36.966Z","role":"Fitter","job":1,"step":"migration:build","event":"started","detail":"attempt 7","cost_usd":0}
+{"ts":"2026-12-18T21:09:37.383Z","role":"Fitter","job":1,"step":"migration:build","event":"done","detail":"attempt 7","cost_usd":0}
+{"ts":"2026-12-18T21:09:37.383Z","role":"Fitter","job":1,"step":"migration:test","event":"started","detail":"attempt 8","cost_usd":0}
+{"ts":"2026-12-18T21:09:37.692Z","role":"Fitter","job":1,"step":"migration:test","event":"done","detail":"attempt 8","cost_usd":0}
+{"ts":"2026-12-18T21:09:37.756Z","role":"Fitter","job":1,"step":"fit","event":"done","detail":"attempt 1","cost_usd":0}
+{"ts":"2026-12-18T21:11:05.692Z","role":"Fitter","job":1,"step":"migration","event":"accounting","detail":"Tirion smoke estimate","cost_usd":0.077493}
+{"ts":"2026-12-18T21:11:05.693Z","role":"Fitter","job":1,"step":"tirion:offline","event":"started","detail":"attempt 9","cost_usd":0}
+{"ts":"2026-12-18T21:11:05.693Z","role":"Fitter","job":1,"step":"tirion:offline","event":"call","detail":"Applied saved import proposal","cost_usd":0}
+{"ts":"2026-12-18T21:11:05.693Z","role":"Fitter","job":1,"step":"tirion:offline","event":"done","detail":"attempt 9","cost_usd":0}
+{"ts":"2026-12-18T21:11:05.693Z","role":"Fitter","job":1,"step":"offline:build","event":"started","detail":"attempt 10","cost_usd":0}
+{"ts":"2026-12-18T21:11:06.092Z","role":"Fitter","job":1,"step":"offline:build","event":"done","detail":"attempt 10","cost_usd":0}
+{"ts":"2026-12-18T21:11:06.092Z","role":"Fitter","job":1,"step":"offline:test","event":"started","detail":"attempt 11","cost_usd":0}
+{"ts":"2026-12-18T21:11:06.397Z","role":"Fitter","job":1,"step":"offline:test","event":"done","detail":"attempt 11","cost_usd":0}

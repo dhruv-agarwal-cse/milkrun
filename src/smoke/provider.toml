@@ -1,0 +1,9 @@
+[provider_profiles.anthropic]
+authentication = { primary = { source = "environment", name = "ANTHROPIC_API_KEY" } }
+
+[model_profiles.fixture]
+provider_profile = "anthropic"
+base_model = "claude-sonnet-4-6"
+
+[roles]
+build = "fixture"
