@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node src/main.ts",
+    "smoke:omega": "node src/smoke/omega.ts",
     "test": "vitest run --dir tests",
     "lint": "eslint src tests milkrun.config.ts",
     "typecheck": "tsc --noEmit"

@@ -1,5 +1,6 @@
 import type { Job, Ledger } from '../ledger/store.ts';
 import { log } from '../ledger/log.ts';
+import { openCrew } from '../omega.ts';
 
 export interface Step<T = unknown> {
   name: string;
@@ -33,13 +34,24 @@ export async function once<T>(ledger: Ledger, job: Job, step: Step<T>): Promise<
 export async function foreman(ledger: Ledger, repo: string, steps: Step[]) {
   const jobs = ledger.jobs(repo);
   const completed = jobs.filter(job => job.state === 'reported').length;
-  for (const job of jobs) {
-    if (job.state === 'reported') continue;
+  const crew = await openCrew();
+  try {
+    for (const job of jobs) {
+      if (job.state !== 'reported') await resume(job);
+      await crew.complete(job);
+    }
+  } finally {
+    crew.close();
+  }
+
+  async function resume(job: Job) {
     const next = steps.find(step => ledger.attempt(job.id, step.name)?.state !== 'done');
     if (next && (job.state !== 'queued' || ledger.attempt(job.id, next.name))) {
       log('Foreman', job.id, next.name, 'resume',
         `RESUMED job ${job.id} at step ${next.name}; skipped ${completed} completed jobs`);
     }
-    for (const step of steps) await once(ledger, job, step);
+    for (const step of steps) {
+      await once(ledger, job, { ...step, run: (_, id) => crew.dispatch(job, step, id) });
+    }
   }
 }
