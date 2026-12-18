@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Job } from '../ledger/store.ts';
 import type { Repair } from './tirion.ts';
@@ -10,6 +10,7 @@ export function applyImport(dir: string, job: Job, diagnostic: string, suggestio
   if (!match) return false;
   const [, file, name] = match;
   const path = join(dir, 'src', file);
+  if (realpathSync(path) !== path) return false;
   const source = readFileSync(path, 'utf8');
   const line = source.split('\n').find(row => row.startsWith(`import ${name} from '${job.dep}/`) && row.endsWith("';"));
   if (!line || !suggestion.includes(line)) return false;

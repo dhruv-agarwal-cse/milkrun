@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, vi } from 'vitest';
+import { runCrew } from '../src/roles/crew.ts';
+import { replay } from '../src/tools/proposal.ts';
+import { command, type Command } from '../src/tools/command.ts';
+import { tree } from '../src/tools/worktree.ts';
+import { fakeSonar } from '../src/tools/sonar.ts';
+import { crew } from './crew.ts';
+
+vi.mock('../src/ledger/log.ts', () => ({ log: vi.fn() }));
+
+test('the captured migration produces a local commit and a HOLD; restart does not repeat tools', async () => {
+  const { ledger, repo } = crew();
+  ledger.enqueue({ repo, dep: 'date-fns', from: '2.30.0', to: '4.4.0', risk: 3 });
+  const run: Command = (cwd, program, args) => {
+    if (program === 'git') return command(cwd, program, args);
+    expect(program).toBe('npm');
+    const source = readFileSync(`${cwd}/src/ticket.ts`, 'utf8');
+    if (args[0] === 'run' && source.startsWith('import format')) {
+      return { ok: false, output: 'src/ticket.ts(1,8): error TS2613: Module has no default export. Use import { format }' };
+    }
+    return { ok: true, output: 'passed' };
+  };
+  const tools = { run: vi.fn(run), repair: replay('runs/date-fns-proposal.json') };
+  await runCrew(ledger, repo, fakeSonar(), tools);
+  const [job] = ledger.jobs(repo);
+  expect(job.verdict).toBe('HOLD');
+  expect(ledger.result(job.id, 'fit')).toMatchObject({ migrated: true });
+  expect(ledger.result(job.id, 'revision:0')).toMatchObject({ ok: true });
+  expect(command(tree(ledger, job), 'git', ['log', '-1', '--format=%s']).output).toContain('update date-fns');
+  tools.run.mockClear();
+  await runCrew(ledger, repo, fakeSonar(), tools);
+  expect(tools.run).not.toHaveBeenCalled();
+});

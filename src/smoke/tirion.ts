@@ -1,5 +1,6 @@
 import { copyFixture } from '../tools/fixture.ts';
 import { Ledger } from '../ledger/store.ts';
+import { remainingBudget } from '../ledger/log.ts';
 import { headless } from '../tools/tirion.ts';
 import { fit, type Fit } from '../roles/fitter.ts';
 import { foreman } from '../roles/foreman.ts';
@@ -8,6 +9,7 @@ import { tree } from '../tools/worktree.ts';
 import { resolve } from 'node:path';
 import { execute, type Command } from '../tools/command.ts';
 
+remainingBudget();
 if (!process.env.ANTHROPIC_API_KEY) process.loadEnvFile();
 const repo = copyFixture();
 const isolated: Command = (cwd, program, args) => {
