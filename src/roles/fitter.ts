@@ -3,7 +3,7 @@ import type { Job, Ledger } from '../ledger/store.ts';
 import { log } from '../ledger/log.ts';
 import { command, type Command } from '../tools/command.ts';
 import type { Repair, RepairResult } from '../tools/tirion.ts';
-import { prepare, tree } from '../tools/worktree.ts';
+import { checkpoint, prepare, recoverRepair, tree } from '../tools/worktree.ts';
 import { once } from './foreman.ts';
 
 export interface Fit { ok: boolean; reason: string; peer?: boolean; migrated?: boolean }
@@ -21,17 +21,25 @@ async function check(ledger: Ledger, job: Job, run: Command, label: string) {
 
 export async function refit(ledger: Ledger, job: Job, tools: Tools, label: string, failure: string): Promise<Fit> {
   const repair = tools.repair;
-  if (!repair) return { ok: false, reason: `Live repair disabled outside smoke: ${failure.slice(0, 500)}` };
+  if (!repair) return { ok: false, reason: 'No repair provider' };
   const name = `tirion:${label}`;
+  const run = tools.run ?? command;
+  const save = async () => checkpoint(tree(ledger, job), job, run);
+  const baseline = await once(ledger, job, { name: `baseline:${label}`, role: 'Fitter', run: save, reconcile: save });
+  if (!baseline.ok) return { ok: false, reason: 'Cannot checkpoint before repair' };
   const count = ledger.db.prepare("SELECT count(*) AS n FROM steps WHERE job=? AND step LIKE 'tirion:%'").get(job.id);
-  if (!ledger.attempt(job.id, name) && Number(count?.n) >= Math.min(2, tools.limit ?? config.maxTirionCalls)) {
-    return { ok: false, reason: 'Tirion call limit reached' };
-  }
+  const exhausted = Number(count?.n) >= Math.min(config.maxTirionCalls, tools.limit ?? 2);
+  const limit = { ok: false, reason: 'Tirion call limit reached' };
+  if (!ledger.attempt(job.id, name) && exhausted) return limit;
   const fixed = await once<RepairResult>(ledger, job, {
     name, role: 'Fitter',
-    reconcile: async () => ({ ok: false, reason: 'Interrupted Tirion call; changes need review' }),
+    reconcile: async () => {
+      if (!recoverRepair(ledger, job, baseline.output.trim(), run)) return { ok: false, reason: 'Unsafe worktree recovery' };
+      return exhausted ? limit : undefined;
+    },
     run: async () => {
-      const result = repair(tree(ledger, job), job, failure);
+      const reader = ledger.result<{ breakingChanges?: string[] }>(job.id, 'read');
+      const result = repair(tree(ledger, job), job, failure, reader?.breakingChanges ? JSON.stringify(reader) : undefined);
       log('Fitter', job.id, name, 'call', result.reason, result.cost);
       return result;
     },

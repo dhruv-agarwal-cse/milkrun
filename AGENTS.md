@@ -48,9 +48,9 @@ Rule *(stretch)*: **uncovered call sites can never be SHIP.** CI passing is not 
 ## 4. Tirion inside the product (Fitter)
 ```
 tirion --prompt "<migration task + breaking-change notes + file list>" \
-  --format result-json --timeout 900 --prompt-permission-mode fail-on-ask
+  --format result-json --timeout 900 --prompt-permission-mode fail-on-ask --max-model-requests 12 --no-subagents
 ```
-- Run with cwd = the job's worktree. Restrict to files listed by Reader. Parse result-json; store it in the ledger.
+- Run with cwd = the job's worktree. Restrict to files listed by Reader. Only tracked non-test sources in `src/` may change. Record result JSON and diff stats. Use normal Tirion login. No proposal replay. On interruption restore only the validated job worktree to its pre-repair checkpoint before retrying. Live Tirion checks run from Terminal, never nested in a build session.
 - If Tirion fails or times out: verdict HOLD with the reason. Never retry more than 2 times per job.
 
 ## 5. Durability (pull-the-plug design)

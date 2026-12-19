@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Job, Ledger } from '../ledger/store.ts';
 import { once } from '../roles/foreman.ts';
@@ -20,7 +20,7 @@ export function checkpoint(dir: string, job: Job, run: Command): Outcome {
   if (!changes.ok) return changes;
   if (changes.output.trim()) {
     const paths = changes.output.trim().split('\n');
-    const allowed = /^(?:package(?:-lock)?\.json|src\/[\w/-]+\.ts)$/;
+    const allowed = /^(?:package(?:-lock)?\.json|src\/[\w./-]+)$/;
     if (paths.some(file => !allowed.test(file))) return { ok: false, output: 'Unexpected migration files' };
     const stage = git('add', '--', ...paths);
     if (!stage.ok) return stage;
@@ -35,6 +35,16 @@ export function checkpoint(dir: string, job: Job, run: Command): Outcome {
   const clean = git('status', '--short');
   if (!clean.ok || clean.output) return { ok: false, output: 'Worktree has unverified changes' };
   return git('rev-parse', 'HEAD');
+}
+
+export function recoverRepair(ledger: Ledger, job: Job, head: string, run: Command) {
+  const dir = tree(ledger, job);
+  const git = (...args: string[]) => run(dir, 'git', args);
+  const common = git('rev-parse', '--path-format=absolute', '--git-common-dir');
+  if (!head || !common.ok || realpathSync(dir) !== dir || !existsSync(join(dir, '.git')) ||
+      common.output.trim() !== join(job.repo, '.git') || git('rev-parse', '--show-toplevel').output.trim() !== dir ||
+      git('branch', '--show-current').output.trim() !== branch(job) || git('rev-parse', 'HEAD').output.trim() !== head) return false;
+  return git('restore', '--staged', '--', '.').ok && git('checkout', '--', '.').ok && git('clean', '-fd').ok;
 }
 
 function installed(dir: string, job: Job) {

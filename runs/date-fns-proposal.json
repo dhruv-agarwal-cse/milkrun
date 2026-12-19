@@ -1,7 +1,0 @@
-{
-  "dep": "date-fns",
-  "from": "2.30.0",
-  "to": "4.4.0",
-  "suggestion": "import format from 'date-fns/format';\nimport { format } from 'date-fns/format';",
-  "cost_usd": 0.077493
-}

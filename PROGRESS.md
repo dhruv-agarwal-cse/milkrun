@@ -1,4 +1,12 @@
-# Overnight progress
+# Saturday build
+
+- M7: direct headless Tirion, source-only diff validation, pre-repair checkpoint and bounded crash recovery. Verified with fakes only. Next: Reader and Clerk.
+
+## Needs a Terminal check
+
+- `npm run smoke:tirion` — isolated smoke. For the normal login, run `npm start -- --repo fixtures/sample-app` in a fresh checkout with dependencies installed. Verify an actual source diff and a passing retest, not just a successful exit.
+
+## Previous night (historical)
 
 **Start here:** `npm ci`, then `npm start -- --repo fixtures/sample-app`. Read `reports/2026-12-18.md` or `reports/2026-12-18.html`. The fixture is copied into an isolated local Git repo. On interruption, restart with `npm start`. Run `npm test -- resume` for a disposable crash test. Do not delete the ledger to resume.
 

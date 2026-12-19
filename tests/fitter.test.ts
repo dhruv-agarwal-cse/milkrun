@@ -4,8 +4,7 @@ import { headless } from '../src/tools/tirion.ts';
 import { command, type Command } from '../src/tools/command.ts';
 import { branch, tree } from '../src/tools/worktree.ts';
 import { crew } from './crew.ts';
-import { applyImport } from '../src/tools/proposal.ts';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
 vi.mock('../src/ledger/log.ts', () => ({ log: vi.fn() }));
 
@@ -22,6 +21,7 @@ test('one worktree, failed build, bounded migration and retest with journaled JS
     if (program === 'git') return command(cwd, program, args);
     if (program === 'tirion') {
       calls.push(args);
+      appendFileSync(`${cwd}/src/ticket.ts`, '\n');
       return { ok: true, output: '{"answer":"fixed"}' };
     }
     return { ok: args[0] !== 'run' || calls.length > 0, output: 'no default export' };
@@ -29,7 +29,9 @@ test('one worktree, failed build, bounded migration and retest with journaled JS
   const tools = { run, repair: headless(run) };
   expect(await fit(ledger, job, tools)).toMatchObject({ ok: true, migrated: true });
   expect(command(tree(ledger, job), 'git', ['branch', '--show-current']).output.trim()).toBe(branch(job));
-  expect(calls[0]).toContain('fail-on-ask');
+  expect(calls[0].slice(2)).toEqual(['--format', 'result-json', '--timeout', '900', '--prompt-permission-mode', 'fail-on-ask', '--max-model-requests', '12', '--no-subagents']);
+  expect(calls[0][1]).not.toContain('ticket.test.ts');
+  expect(ledger.result(job.id, 'tirion:migration')).toMatchObject({ stat: expect.stringContaining('ticket.ts') });
   expect(calls[0][1]).toContain('no default export');
   expect(ledger.result(job.id, 'tirion:migration')).toMatchObject({ result: { answer: 'fixed' } });
   await fit(ledger, job, tools);
@@ -39,16 +41,36 @@ test('one worktree, failed build, bounded migration and retest with journaled JS
   expect(calls).toHaveLength(2);
 });
 
-test('only apply a proposed import if the compiler and original source agree', () => {
-  const { job } = setup();
-  const error = 'src/ticket.ts(1,8): error TS2613: Module has no default export. Did you mean to use import { format }';
-  const before = "import format from 'date-fns/format';";
-  const after = "import { format } from 'date-fns/format';";
-  expect(applyImport(job.repo, job, error, before)).toBe(false);
-  expect(applyImport(job.repo, job, error, `${before}\n${after}\nnot code`)).toBe(true);
-  const source = readFileSync(`${job.repo}/src/ticket.ts`, 'utf8');
-  expect(source).toContain(after);
-  expect(source).not.toContain('not code');
+test.each(['src/ticket.test.ts', 'package-lock.json', 'README.md', 'src/new.spec.ts'])('rejects changes to %s', async file => {
+  const { ledger, job } = setup();
+  const run: Command = (cwd, program, args) => {
+    if (program === 'git') return command(cwd, program, args);
+    if (program === 'tirion') {
+      appendFileSync(`${cwd}/${file}`, '\n');
+      return { ok: true, output: '{}' };
+    }
+    return { ok: args[0] === 'install', output: 'broken' };
+  };
+  expect(await fit(ledger, job, { run, repair: headless(run) })).toMatchObject({ ok: false, reason: expect.stringContaining(file) });
+});
+
+test.each([1, 2])('interruption resets only the job tree and respects a limit of %i', async limit => {
+  const { ledger, job } = setup();
+  const dir = tree(ledger, job);
+  const run: Command = (cwd, program, args) => program === 'git' ? command(cwd, program, args) : { ok: true, output: '' };
+  await fit(ledger, job, { run });
+  const repair = vi.fn(() => {
+    appendFileSync(`${dir}/src/ticket.ts`, 'broken');
+    appendFileSync(`${dir}/stray`, 'stray');
+    throw new Error('interruption');
+  });
+  await expect(refit(ledger, job, { run, repair, limit }, 'migration', 'error')).rejects.toThrow('interruption');
+  const retry = vi.fn(() => ({ ok: true, reason: 'fixed' }));
+  await refit(ledger, job, { run, repair: retry, limit }, 'migration', 'error');
+  expect(retry).toHaveBeenCalledTimes(limit - 1);
+  expect(existsSync(`${dir}/stray`)).toBe(false);
+  expect(readFileSync(`${dir}/src/ticket.ts`, 'utf8')).not.toContain('broken');
+  expect(ledger.db.prepare("SELECT * FROM steps WHERE step='tirion:migration'").all()).toHaveLength(limit);
 });
 
 test('invalid output and timeouts cannot be migrations', async () => {

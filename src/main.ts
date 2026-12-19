@@ -5,7 +5,7 @@ import { log } from './ledger/log.ts';
 import { writeReport } from './report/write.ts';
 import { runCrew } from './roles/crew.ts';
 import { scout } from './roles/scout.ts';
-import { replay } from './tools/proposal.ts';
+import { headless } from './tools/tirion.ts';
 import { cloudSonar, fakeSonar } from './tools/sonar.ts';
 import { source, targets } from './tools/targets.ts';
 
@@ -27,8 +27,7 @@ try {
     const project = config.sonarProjects[target];
     const token = process.env.SONAR_TOKEN;
     const sonar = token && project ? cloudSonar(project, token) : fakeSonar(token ? 'no configured Sonar project' : undefined);
-    const repair = target === 'fixtures/sample-app' ? replay('runs/date-fns-proposal.json') : undefined;
-    await runCrew(ledger, repo, sonar, { repair });
+    await runCrew(ledger, repo, sonar, { repair: headless() });
     jobs.push(...ledger.jobs(repo));
   }
   if (selected.length) {

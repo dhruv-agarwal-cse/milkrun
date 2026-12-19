@@ -14,7 +14,7 @@ if (!process.env.ANTHROPIC_API_KEY) process.loadEnvFile();
 const repo = copyFixture();
 const isolated: Command = (cwd, program, args) => {
   if (program !== 'tirion') return execute(cwd, program, args);
-  return execute(cwd, program, [...args, '--max-model-requests', '8', '--no-subagents'], {
+  return execute(cwd, program, args, {
     HOME: `${repo}-smoke`, TIRION_HOME: `${repo}-smoke/runtime`,
     TIRION_SETTINGS_PATH: resolve('src/smoke/provider.toml'),
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
