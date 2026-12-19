@@ -6,7 +6,12 @@ export interface Target {
 }
 
 export default {
-  targets: [] as Target[],
+  targets: ['checkout', 'cache', 'setup-node'].map((name): Target => ({
+    path: `~/Developer/milkrun-targets/${name}`,
+    fork: `dhruv-agarwal-cse/${name}`,
+    upstream: `actions/${name}`,
+    sonarProject: `dhruv-agarwal-cse_${name}`,
+  })),
   model: 'claude-sonnet-4-6',
   nightlyUsd: 5,
   maxTirionCalls: 2,

@@ -11,9 +11,11 @@ const sample = resolve('.milkrun/sample-app');
 export function targets(selected?: string) {
   const configured = config.targets.map(target => target.path);
   if (configured.includes(fixture) || new Set(configured).size !== configured.length) throw new Error('Reserved or duplicate target path');
-  if (!selected) return existsSync(sample) ? [...new Set([...configured, fixture])] : configured;
-  if (selected !== fixture && !configured.includes(selected)) throw new Error('Repository not configured');
-  return [selected];
+  if (selected === undefined) return configured;
+  if (selected === fixture) return [fixture];
+  const match = configured.find(path => path === selected || path.replace(/^~\//, `${homedir()}/`) === selected);
+  if (!match) throw new Error('Repository not configured');
+  return [match];
 }
 
 export function targetPath(target: Target) {
