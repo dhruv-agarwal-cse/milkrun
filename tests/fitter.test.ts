@@ -1,12 +1,19 @@
 import { expect, test, vi } from 'vitest';
 import { fit, refit } from '../src/roles/fitter.ts';
-import { headless } from '../src/tools/tirion.ts';
+import { editable, headless } from '../src/tools/tirion.ts';
 import { command, type Command } from '../src/tools/command.ts';
 import { branch, tree } from '../src/tools/worktree.ts';
 import { crew } from './crew.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
 vi.mock('../src/ledger/log.ts', () => ({ log: vi.fn() }));
+
+test('snapshot suffixes and test segments are distinct from ordinary source names', () => {
+  expect(editable('src/view.SNAP')).toBe(false);
+  expect(editable('src/__tests__/view.ts')).toBe(false);
+  expect(editable('src/view.snap.ts')).toBe(true);
+  expect(editable('src/contest.ts')).toBe(true);
+});
 
 function setup() {
   const { ledger, repo } = crew();
