@@ -33,8 +33,8 @@ Reader and fork-only draft analysis PRs are required. Coverage-based verdict rul
 | **Scout** | Lists outdated deps AND open bot update PRs (Dependabot/Renovate), especially ones failing CI, per target repo; ranks by risk (major/minor/patch, CVE, call-site count) | Reader / Fitter |
 | **Reader** | Pulls release notes/changelog between versions; extracts breaking changes; maps them to call sites in our code (reachability) | Fitter or Clerk (if unaffected) |
 | **Fitter** | In a fresh git worktree: bumps version, installs, builds; if broken, calls **Tirion headless** to migrate call sites | Inspector |
-| **Inspector** | Runs tests 3x (flake vs real), runs SonarQube analysis on the branch, reads quality gate + coverage of touched lines. Any NEW SonarQube issue introduced by the fix goes back to Fitter → Tirion (max 2 loops) before a verdict | Clerk (or back to Fitter) |
-| **Clerk** | Assigns verdict, writes evidence bundle, opens draft PR only for SHIP, writes the Morning Report | — |
+| **Inspector** | Runs tests 3x, pushes a verified milkrun branch to the developer’s fork only, opens/reuses a draft PR and polls its commit-specific SonarCloud gate for up to 20 minutes. Any NEW SonarQube issue introduced by the fix goes back to Fitter → Tirion (max 2 loops) before a verdict | Clerk (or back to Fitter) |
+| **Clerk** | Assigns a rule-based verdict, comments once on the fork draft with evidence, writes the Morning Report | — |
 
 ### Verdicts
 - **SHIP** — tests green 3/3, quality gate passed, no new issues. Majors require Reader to establish no impact or a successful migration.
@@ -73,7 +73,7 @@ tirion --prompt "<migration task + breaking-change notes + file list>" \
 ## 6. Safety
 - Only write to `milkrun/*` branches on repos listed in `milkrun.config.ts`. Never push to the default
   branch, never merge, never force-push, never delete branches it didn't create.
-- Minimal-scope GitHub token from `.env` (never committed; ship `.env.example`).
+- Authenticate with `gh` CLI. Targets must be configured fork clones under `~/Developer/milkrun-targets/`. Upstreams are read-only; never merge. Fixture jobs never publish and cannot SHIP.
 - Hard USD budget per night via Omega budgets; stop cleanly and report when hit.
 
 ## 7. Run log (judges read this)

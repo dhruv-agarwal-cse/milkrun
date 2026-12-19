@@ -2,12 +2,13 @@ import config from '../../milkrun.config.ts';
 import type { Job, Ledger } from '../ledger/store.ts';
 import { log } from '../ledger/log.ts';
 import { command, type Command } from '../tools/command.ts';
+import type { Fork } from '../tools/fork.ts';
 import type { Repair, RepairResult } from '../tools/tirion.ts';
 import { checkpoint, prepare, recoverRepair, tree } from '../tools/worktree.ts';
 import { once } from './foreman.ts';
 
 export interface Fit { ok: boolean; reason: string; peer?: boolean; migrated?: boolean }
-export interface Tools { run?: Command; repair?: Repair; limit?: number; stopped?: () => boolean }
+export interface Tools { fork?: Fork; run?: Command; repair?: Repair; limit?: number; stopped?: () => boolean }
 
 async function check(ledger: Ledger, job: Job, run: Command, label: string) {
   const dir = tree(ledger, job);

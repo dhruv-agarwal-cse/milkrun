@@ -1,14 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
-import { command } from './command.ts';
+import type { Pull } from './fork.ts';
 
 export interface Gate {
   status: 'passed' | 'failed' | 'unchecked';
   issues: string[];
   detail: string;
 }
-export interface Scan { dir: string; branch: string; round: number }
+export interface Scan { dir: string; branch: string; round: number; pull?: Pull; deadline?: number }
 export interface Sonar { check(scan: Scan): Promise<Gate> }
 
 export const unchecked = (reason: string): Gate => ({
@@ -18,48 +15,51 @@ export function fakeSonar(reason = 'missing SONAR_TOKEN'): Sonar {
   return { check: async () => unchecked(reason) };
 }
 
-// Only consume matching external analyses. Never upload code or follow a receipt URL.
+export const scanTimeout = 20 * 60_000;
+
 export function cloudSonar(project: string, token: string): Sonar {
-  async function api(path: string, parameters: Record<string, string>) {
+  async function api(path: string, parameters: Record<string, string>, deadline: number) {
+    const timeout = Math.min(15000, deadline - Date.now());
+    if (timeout <= 0) return;
     const response = await fetch(`https://sonarcloud.io/api/${path}?${new URLSearchParams(parameters)}`, {
-      headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000), redirect: 'error',
+      headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(timeout), redirect: 'error',
     });
+    if (response.status === 404 || response.status === 429 || response.status >= 500) return;
     if (!response.ok) throw new Error(`Sonar ${path} HTTP ${response.status}`);
     return response.json();
   }
 
-  async function analysis(id: string): Promise<string> {
-    for (let poll = 0; poll < 30; poll++) {
-      const { task } = await api('ce/task', { id });
-      if (task.componentKey !== project || task.id !== id) throw new Error('Scan identity mismatch');
-      if (task.status === 'SUCCESS' && task.analysisId) return task.analysisId;
-      if (!['PENDING', 'IN_PROGRESS'].includes(task.status)) throw new Error('Analysis failed');
-      await wait(2000);
+  async function issues(pullRequest: string, deadline: number) {
+    const found: string[] = [];
+    for (let page = 1; page <= 100; page++) {
+      const result = await api('issues/search', { componentKeys: project, pullRequest,
+        resolved: 'false', ps: '100', p: String(page) }, deadline);
+      if (!result || !Array.isArray(result.issues) || !Number.isInteger(result.total)) return;
+      for (const item of result.issues) found.push(`${item.rule} ${item.component ?? ''}:${item.line ?? ''} ${item.message}`);
+      if (found.length === result.total) return found;
+      if (!result.issues.length) return;
     }
-    throw new Error('Analysis timeout');
   }
 
-  async function check({ dir, branch, round }: Scan): Promise<Gate> {
-    const report = resolve(dir, `.scannerwork-${round}`, 'report-task.txt');
-    const id = existsSync(report) ? /^ceTaskId=(\S+)/m.exec(readFileSync(report, 'utf8'))?.[1] : undefined;
-    const taskAnalysis = id ? await analysis(id) : undefined;
-    const { analyses } = await api('project_analyses/search', { project, branch, ps: '1' });
-    const latest = analyses?.[0];
-    if (!latest?.key || !latest.revision || (taskAnalysis && latest.key !== taskAnalysis)) {
-      return unchecked('no matching branch analysis');
+  async function check({ branch, pull, deadline = Date.now() + scanTimeout }: Scan): Promise<Gate> {
+    if (!pull || !token || !project) return unchecked('missing PR, token or project');
+    const pullRequest = String(pull.number);
+    while (Date.now() < deadline) {
+      const list = await api('project_pull_requests/list', { project }, deadline);
+      const current = list?.pullRequests?.find((row: { key: string }) => row.key === pullRequest);
+      if (current?.branch === branch && current.commit?.sha === pull.revision && (!current.url || current.url === pull.url)) {
+        const gate = await api('qualitygates/project_status', { projectKey: project, pullRequest }, deadline);
+        const status = gate?.projectStatus?.status;
+        if (status && status !== 'NONE') {
+          const found = await issues(pullRequest, deadline);
+          if (found) return { status: status === 'OK' ? 'passed' : 'failed', issues: found,
+            detail: `Sonar ${status}, PR #${pullRequest} at ${pull.revision}` };
+        }
+      }
+      const delay = Math.max(0, Math.min(15000, deadline - Date.now()));
+      await new Promise(resolve => setTimeout(resolve, delay));
     }
-    const head = command(dir, 'git', ['rev-parse', 'HEAD']);
-    const state = command(dir, 'git', ['status', '--porcelain', '--', 'src', 'package.json', 'package-lock.json', 'tsconfig.json']);
-    if (!state.ok || state.output || !head.ok || head.output.trim() !== latest.revision) {
-      return unchecked('scan does not match worktree revision');
-    }
-    const analysisId = latest.key;
-    const { projectStatus } = await api('qualitygates/project_status', { analysisId });
-    const search = await api('issues/search', { componentKeys: project, branch, resolved: 'false', sinceLeakPeriod: 'true' });
-    if (!Array.isArray(search.issues) || search.total > 0 && !search.issues.length) return unchecked('incomplete issues');
-    const issues = search.issues.map((issue: { rule: string; message: string }) => `${issue.rule}: ${issue.message}`);
-    const status = projectStatus.status === 'OK' ? 'passed' : 'failed';
-    return { status, issues, detail: `Sonar ${projectStatus.status}, analysis ${analysisId}` };
+    return unchecked('PR analysis timed out after 20 minutes');
   }
   return { check };
 }

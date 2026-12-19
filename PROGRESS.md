@@ -1,9 +1,12 @@
 # Saturday build
 
 - M7: direct headless Tirion, source-only diff validation, pre-repair checkpoint and bounded crash recovery. Verified with fakes only.
-- M8: Anthropic via Omega for Reader and Clerk, validated JSON, durable model results, daily budget and rule-only verdicts. 32 offline tests passed. Next: fork PRs.
+- M8: Anthropic via Omega for Reader and Clerk, validated JSON, durable model results, daily budget and rule-only verdicts. 32 offline tests passed.
+- M9: draft PRs, idempotent comments, revision-matched PR gate polling and bounded issue repair. 37 offline tests passed. Targets remain empty until configured. Next: bot PR discovery.
 
 ## Needs a Terminal check
+
+- After configuring a fork and its PR analysis: `gh auth status`, then `npm start`. Verify only fork drafts, matching Sonar PR results and one verdict comment per revision.
 
 - `npm run smoke:omega` — verify configured Anthropic access and paid usage reporting.
 

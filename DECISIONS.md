@@ -1,5 +1,7 @@
 # Unattended decisions
 
+- M9: Never assume origin is safe. Verify the authenticated fork owner, parent, push URL and default branch; reuse the fork-local head. Reject stale Sonar results by checking the PR commit against the tested SHA. Fixture runs have no publication adapter.
+
 - M8: Missing or malformed release evidence cannot clear a major. Use deterministic report sections when prose is invalid, interrupted or over budget. Never retry a paid call whose outcome is indeterminate.
 
 - M7 supersedes the previous night’s replay policy. Checkpoint the installed bump locally before Tirion, so a scoped cleanup cannot undo installation. Count every started call against the job limit. A no-op cannot count as migration.

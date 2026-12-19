@@ -1,11 +1,12 @@
 import type { Job, Ledger } from '../ledger/store.ts';
 import { command, type Command } from '../tools/command.ts';
-import { unchecked, type Gate, type Sonar } from '../tools/sonar.ts';
+import type { Pull } from '../tools/fork.ts';
+import { scanTimeout, unchecked, type Gate, type Sonar } from '../tools/sonar.ts';
 import { branch, checkpoint, tree } from '../tools/worktree.ts';
 import { once } from './foreman.ts';
 import { refit, type Fit, type Tools } from './fitter.ts';
 
-export interface Inspection { fit: Fit; passes: number; gate: Gate; rounds: number }
+export interface Inspection { fit: Fit; passes: number; gate: Gate; rounds: number; pull?: Pull }
 
 async function testThree(ledger: Ledger, job: Job, round: number, run: Command) {
   let passes = 0;
@@ -25,14 +26,26 @@ export async function inspect(ledger: Ledger, job: Job, sonar: Sonar, tools: Too
   let gate = unchecked('fit unsuccessful');
   let passes = 0;
   let rounds = 0;
+  let pull: Pull | undefined;
   while (fit.ok) {
     passes = await testThree(ledger, job, rounds, tools.run ?? command);
     const save = async () => checkpoint(tree(ledger, job), job, tools.run ?? command);
     const revision = await once(ledger, job, { role: 'Fitter', name: `revision:${rounds}`, run: save, reconcile: save });
     if (!revision.ok) return { fit, passes, rounds, gate: unchecked('could not checkpoint verified worktree') };
+    const dir = tree(ledger, job);
+    const fork = tools.fork;
+    if (fork) {
+      const publish = async () => {
+        try { return fork.publish(job, dir, revision.output.trim(), passes); } catch { return null; }
+      };
+      const result = await once(ledger, job, { role: 'Inspector', name: `draft:${rounds}`, run: publish, reconcile: publish });
+      if (!result) return { fit, passes, rounds, gate: unchecked('fork identity, push or draft PR failed') };
+      pull = result;
+    }
+    const deadline = await once(ledger, job, { role: 'Inspector', name: `deadline:${rounds}`, run: async () => Date.now() + scanTimeout });
     const scan = async () => {
       try {
-        return await sonar.check({ dir: tree(ledger, job), branch: branch(job), round: rounds });
+        return await sonar.check({ dir, branch: branch(job), round: rounds, pull, deadline });
       } catch {
         return unchecked('Sonar task or API failure');
       }
@@ -42,5 +55,5 @@ export async function inspect(ledger: Ledger, job: Job, sonar: Sonar, tools: Too
     rounds++;
     fit = await refit(ledger, job, tools, `sonar${rounds}`, gate.issues.join('\n'));
   }
-  return { fit, passes, gate, rounds };
+  return { fit, passes, gate, rounds, pull };
 }
