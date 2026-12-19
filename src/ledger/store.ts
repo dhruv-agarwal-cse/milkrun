@@ -13,12 +13,15 @@ export class Ledger {
 
   readonly root: string;
 
-  constructor(root = '.milkrun') {
+  constructor(root = '.milkrun', { readOnly = false } = {}) {
     this.root = root;
-    mkdirSync(root, { recursive: true });
-    this.db = new DatabaseSync(`${root}/ledger.db`);
+    if (!readOnly) mkdirSync(root, { recursive: true });
+    this.db = new DatabaseSync(`${root}/ledger.db`, { readOnly });
+    if (readOnly) return;
     this.db.exec(`PRAGMA journal_mode=WAL;
       PRAGMA synchronous=FULL;
+      CREATE TABLE IF NOT EXISTS morning_report (
+        id INTEGER PRIMARY KEY CHECK(id=1), snapshot TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS jobs (
         id INTEGER PRIMARY KEY, repo TEXT NOT NULL, dep TEXT NOT NULL,
         "from" TEXT NOT NULL, "to" TEXT NOT NULL, risk INTEGER NOT NULL,

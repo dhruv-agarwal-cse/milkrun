@@ -5,8 +5,8 @@ interface Entry {
   ts: string; role: string; job: number; step: string; event: string; detail: string; cost_usd: number;
 }
 
-export function entries(date: string): Entry[] {
-  const file = `runs/run-${date}.jsonl`;
+export function entries(date: string, directory = 'runs'): Entry[] {
+  const file = `${directory}/run-${date}.jsonl`;
   if (!existsSync(file)) return [];
   return readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
 }

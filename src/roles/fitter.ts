@@ -4,7 +4,7 @@ import { log } from '../ledger/log.ts';
 import { command, type Command } from '../tools/command.ts';
 import type { Fork } from '../tools/fork.ts';
 import type { Repair, RepairResult } from '../tools/tirion.ts';
-import { checkpoint, prepare, recoverRepair, tree } from '../tools/worktree.ts';
+import { checkpoint, prepare, recoverRepair, restoreGenerated, tree } from '../tools/worktree.ts';
 import { once } from './foreman.ts';
 
 export interface Fit { ok: boolean; reason: string; peer?: boolean; migrated?: boolean }
@@ -17,6 +17,8 @@ async function check(ledger: Ledger, job: Job, run: Command, label: string) {
   });
   const build = await verify('build', ['run', 'build']);
   const test = await verify('test', ['test']);
+  const restored = restoreGenerated(dir, job, run);
+  if (!restored.ok) return { ok: false, output: 'Cannot restore tracked build output', cleanupFailed: true };
   return { ok: build.ok && test.ok, output: [build, test].filter(item => !item.ok).map(item => item.output).join('\n') };
 }
 
@@ -57,5 +59,6 @@ export async function fit(ledger: Ledger, job: Job, tools: Tools = {}): Promise<
   if (!setup.ok) return { ok: false, peer: /ERESOLVE.*peer|peer dep/is.test(setup.output), reason: setup.output.slice(0, 500) };
   const initial = await check(ledger, job, run, 'initial');
   if (initial.ok) return { ok: true, reason: 'Build and test passed without edits' };
+  if (initial.cleanupFailed) return { ok: false, reason: initial.output };
   return refit(ledger, job, tools, 'migration', initial.output);
 }

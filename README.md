@@ -26,7 +26,7 @@ Provide `ANTHROPIC_API_KEY` and `SONAR_TOKEN` through the process environment or
 npm start -- --repo fixtures/sample-app
 ```
 
-This is a **live** run. It may spend money and invoke Tirion. Milkrun copies the fixture, installs dependencies and tries the three upgrades. The date-fns upgrade exercises a real breaking import. Check the source diff and the retest evidence, not just the agent’s exit code. All fixture verdicts are HOLD or SKIP because there is no fork analysis. A previous completed run will not repeat identical jobs; use a fresh checkout for a new demonstration.
+This is a **live** run. It may spend money and invoke Tirion. Milkrun copies the fixture, installs dependencies and tries the available runtime and development upgrades. The date-fns upgrade exercises a real breaking import. Check the source diff and the retest evidence, not just the agent’s exit code. All fixture verdicts are HOLD or SKIP because there is no fork analysis. A previous completed run will not repeat identical jobs; use a fresh checkout for a new demonstration.
 
 ### Configure a real target
 
@@ -48,9 +48,9 @@ From Milkrun, run `npm start` for configured targets or `npm start -- --repo '~/
 ## What happens overnight
 
 1. **Foreman** stores jobs and step attempts in `.milkrun/ledger.db` and uses durable Omega runs and a SQLite tool journal. The same job keeps its run ID on restart.
-2. **Scout** combines `npm outdated --json` for direct runtime dependencies with open upstream Dependabot and Renovate PRs. It matches single-package version changes and preserves the upstream link. Major bumps precede security-marked updates, then other updates. Grouped or ambiguous titles are not treated as exact upgrades.
+2. **Scout** combines `npm outdated --json` for direct `dependencies` and `devDependencies` with open upstream Dependabot and Renovate PRs. It matches single-package version changes and preserves the upstream link. Major bumps precede security-marked updates, then other updates. Scout skips grouped or ambiguous bot PRs and those that only change GitHub workflows.
 3. **Reader** reads the target package’s changelog or GitHub releases and searches tracked source for imports and calls. An Anthropic agent through Omega returns validated JSON describing impact, breaking changes and call sites. Missing evidence cannot clear a major.
-4. **Fitter** installs the exact update on `milkrun/<dep>-<from>-to-<to>` in a dedicated worktree. A failed build or test triggers headless Tirion with diagnostics and Reader notes. It must edit actual non-test source files. Milkrun records JSON and diff stats, checks scope and reruns build and tests. The default is two calls per job, including Sonar repairs and interrupted attempts.
+4. **Fitter** installs the exact update on `milkrun/<dep>-<from>-to-<to>` in a dedicated worktree. After builds and tests, Milkrun restores tracked `dist/` and `lib/` output so only package manifests, the lockfile and source edits can enter job commits. A failed build or test triggers headless Tirion with diagnostics and Reader notes. It must edit actual non-test source files. Milkrun records JSON and diff stats, checks scope and reruns build and tests. The default is two calls per job, including Sonar repairs and interrupted attempts.
 5. **Inspector** tests three times, checks the GitHub identity, parent, remote and default branch, and pushes only to the fork. It creates or reuses a draft PR and waits up to 20 minutes for a matching Sonar PR revision. Unresolved issues go back to Fitter for at most two rounds, within the same call limit.
 6. **Clerk** uses deterministic verdict rules, adds an idempotent evidence comment on the fork draft, and uses Omega for the report prose. A model cannot override a verdict. If prose is unavailable, the facts still render.
 
@@ -80,6 +80,14 @@ Look for `RESUMED job …` and confirm that completed attempts remain unchanged.
 - No upstream writes, default-branch pushes, force-pushes or merges. Missing or stale Sonar evidence cannot pass. A missing token does **not** disable draft publication on a configured fork.
 - Omega calls use the remaining nightly USD budget (default $5), with explicit Sonnet 4.6 pricing. Update the price table before changing models. Tirion uses its own request and timeout limits; its reported spend is counted but cannot be hard-capped mid-call by Omega. On exhaustion, finish the active job and report, leaving other jobs queued.
 - Inspect `runs/run-<UTC-date>.jsonl` and `.md` for role, step, event and cost. Reports are `reports/<UTC-date>.md` and `.html`. Read [PROGRESS.md](PROGRESS.md) for outstanding Terminal checks.
+
+## Re-render the latest Morning Report
+
+Run `npm run report` in the Milkrun checkout. It opens `.milkrun/ledger.db` read-only and rewrites `reports/<UTC-date>.md` and `.html` for the latest recorded report, using its original date, jobs and saved Clerk prose. It does not start jobs, call models, contact GitHub or require a target checkout. Older ledgers use the latest Clerk step or dated verdicts and available run logs. If no report exists, the command exits without starting a run.
+
+## Rehearsals
+
+The December 18 and 19, 2026 [run logs](runs/rehearsals/) and [Morning Reports](reports/rehearsals/) are **rehearsals, not the official run**. They record fixture checks and are kept separate from new run output.
 
 ## Sample Morning Report
 
