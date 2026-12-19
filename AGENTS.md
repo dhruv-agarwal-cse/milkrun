@@ -30,7 +30,7 @@ Reader and fork-only draft analysis PRs are required. Coverage-based verdict rul
 | Role | Does | Hands off to |
 |---|---|---|
 | **Foreman** | Owns the ledger, schedules jobs, enforces budget, resumes after crash | everyone |
-| **Scout** | Lists outdated deps AND open bot update PRs (Dependabot/Renovate), especially ones failing CI, per target repo; ranks by risk (major/minor/patch, CVE, call-site count) | Reader / Fitter |
+| **Scout** | Combines npm outdated with open upstream Dependabot and Renovate PRs. Keep source URLs; rank majors, then security updates, then the rest | Reader / Fitter |
 | **Reader** | Pulls release notes/changelog between versions; extracts breaking changes; maps them to call sites in our code (reachability) | Fitter or Clerk (if unaffected) |
 | **Fitter** | In a fresh git worktree: bumps version, installs, builds; if broken, calls **Tirion headless** to migrate call sites | Inspector |
 | **Inspector** | Runs tests 3x, pushes a verified milkrun branch to the developer’s fork only, opens/reuses a draft PR and polls its commit-specific SonarCloud gate for up to 20 minutes. Any NEW SonarQube issue introduced by the fix goes back to Fitter → Tirion (max 2 loops) before a verdict | Clerk (or back to Fitter) |

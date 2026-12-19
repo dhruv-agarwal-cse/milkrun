@@ -26,8 +26,8 @@ try {
   for (const target of selected) {
     const repo = source(target);
     const existing = ledger.jobs(repo);
-    if (!existing.length || existing.every(job => job.state === 'reported')) scout(ledger, repo);
     const settings = config.targets.find(item => item.path === target);
+    if (!existing.length || existing.every(job => job.state === 'reported')) scout(ledger, repo, undefined, settings?.upstream);
     const fork = settings ? githubFork(settings, repo) : undefined;
     const token = process.env.SONAR_TOKEN;
     const sonar = token && settings ? cloudSonar(settings.sonarProject, token) : fakeSonar(settings ? undefined : 'fixture has no fork');

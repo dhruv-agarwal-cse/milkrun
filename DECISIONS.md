@@ -1,5 +1,7 @@
 # Unattended decisions
 
+- M10: Parse single-package bot titles; infer omitted versions from the installed package or lockfile and a matching latest version. Ignore stale, grouped or ambiguous updates. Treat title/branch security markers as hints, not verified advisories. A SHIP verifies the tested upgrade, not arbitrary extra upstream PR changes.
+
 - M9: Never assume origin is safe. Verify the authenticated fork owner, parent, push URL and default branch; reuse the fork-local head. Reject stale Sonar results by checking the PR commit against the tested SHA. Fixture runs have no publication adapter.
 
 - M8: Missing or malformed release evidence cannot clear a major. Use deterministic report sections when prose is invalid, interrupted or over budget. Never retry a paid call whose outcome is indeterminate.

@@ -26,7 +26,7 @@ test('a major needs migration evidence, a blocked peer needs a retry condition',
 test('report lists mergeable updates before failures and escapes untrusted output', () => {
   const { ledger, repo } = crew();
   for (const dep of ['bad', 'good']) {
-    ledger.enqueue({ repo, dep, from: '1.0.0', to: '1.0.1', risk: 1 });
+    ledger.enqueue({ repo, dep, from: '1.0.0', to: '1.0.1', risk: 1, source: dep === 'good' ? 'pull/123' : 'pull/124' });
   }
   for (const job of ledger.jobs(repo)) {
     const gate = job.dep === 'bad' ? { ...evidence.gate, status: 'failed' as const, detail: '<script>' } : evidence.gate;
@@ -36,5 +36,7 @@ test('report lists mergeable updates before failures and escapes untrusted outpu
   }
   const md = render(ledger, ledger.jobs(repo), '2000-01-01');
   expect(md.indexOf('SHIP — good')).toBeLessThan(md.indexOf('HOLD — bad'));
+  expect(md).toContain('upstream PR #123');
+  expect(md.match(/verified safe to merge/g)).toHaveLength(1);
   expect(md).not.toContain('<script>');
 });

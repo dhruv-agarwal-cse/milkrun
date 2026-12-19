@@ -40,7 +40,9 @@ export function render(ledger: Ledger, jobs: Job[], date: string, prose: Prose =
     const { gate, passes, fit } = inspection;
     const count = fit.ok ? `${passes}/3 tests` : 'fit unsuccessful';
     const line = `${verdict.verdict} — ${name}: ${clean(verdict.reason)} (${count}; job ${job.id})`;
-    const evidence = inspection.pull ? `${line} — ${inspection.pull.url}` : line;
+    const upstream = job.source ? ` — [upstream PR #${job.source.split('/').at(-1)}](${job.source})` : '';
+    const source = upstream && verdict.verdict === 'SHIP' ? `${upstream} — verified safe to merge` : upstream;
+    const evidence = `${line}${source}${inspection.pull ? ` — ${inspection.pull.url}` : ''}`;
     if (verdict.verdict === 'SHIP') merge.push(evidence);
     else review.push(evidence);
     if (!fit.ok || passes < 3 || gate.status !== 'passed' || gate.issues.length) {

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-export interface Update { repo: string; dep: string; from: string; to: string; risk: number }
+export interface Update { repo: string; dep: string; from: string; to: string; risk: number; source?: string | null; security?: number }
 export interface Job extends Update {
   id: number;
   state: string;
@@ -28,15 +28,20 @@ export class Ledger {
         state TEXT NOT NULL CHECK(state IN ('started','done','failed')), result TEXT,
         started TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, finished TEXT);
       CREATE UNIQUE INDEX IF NOT EXISTS active ON steps(job,step) WHERE state != 'failed';`);
+    const columns = this.db.prepare('PRAGMA table_info(jobs)').all().map(row => row.name);
+    if (!columns.includes('source')) this.db.exec('ALTER TABLE jobs ADD COLUMN source TEXT');
+    if (!columns.includes('security')) this.db.exec('ALTER TABLE jobs ADD COLUMN security INTEGER NOT NULL DEFAULT 0');
   }
 
-  enqueue({ repo, dep, from, to, risk }: Update) {
-    this.db.prepare('INSERT OR IGNORE INTO jobs(repo,dep,"from","to",risk) VALUES(?,?,?,?,?)')
-      .run(repo, dep, from, to, risk);
+  enqueue({ repo, dep, from, to, risk, source = null, security = 0 }: Update) {
+    this.db.prepare(`INSERT INTO jobs(repo,dep,"from","to",risk,source,security) VALUES(?,?,?,?,?,?,?)
+      ON CONFLICT(repo,dep,"from","to") DO UPDATE SET
+      source=COALESCE(excluded.source,jobs.source),security=MAX(jobs.security,excluded.security)`)
+      .run(repo, dep, from, to, risk, source, security);
   }
 
   jobs(repo: string): Job[] {
-    return this.db.prepare('SELECT * FROM jobs WHERE repo=? ORDER BY risk DESC,id').all(repo) as unknown as Job[];
+    return this.db.prepare('SELECT * FROM jobs WHERE repo=? ORDER BY (risk=3) DESC,security DESC,risk DESC,id').all(repo) as unknown as Job[];
   }
 
   attempt(job: number, step: string) {

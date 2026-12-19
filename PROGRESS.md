@@ -2,7 +2,8 @@
 
 - M7: direct headless Tirion, source-only diff validation, pre-repair checkpoint and bounded crash recovery. Verified with fakes only.
 - M8: Anthropic via Omega for Reader and Clerk, validated JSON, durable model results, daily budget and rule-only verdicts. 32 offline tests passed.
-- M9: draft PRs, idempotent comments, revision-matched PR gate polling and bounded issue repair. 37 offline tests passed. Targets remain empty until configured. Next: bot PR discovery.
+- M9: draft PRs, idempotent comments, revision-matched PR gate polling and bounded issue repair. 37 offline tests passed. Targets remain empty until configured.
+- M10: Scout deduplicates npm and upstream Dependabot/Renovate updates, records PR links and security signals, and ranks majors first. 39 offline tests passed. Next: README and final handoff.
 
 ## Needs a Terminal check
 
