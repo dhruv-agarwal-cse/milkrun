@@ -6,16 +6,19 @@ import { crew } from './crew.ts';
 
 vi.mock('../src/ledger/log.ts', () => ({ log: vi.fn() }));
 
-test('npm exit 1 with updates queues unique runtime jobs in descending risk order', () => {
+test('npm exit 1 queues unique direct runtime and development jobs in descending risk order', () => {
   const { ledger, repo } = crew();
   const scan = () => ({ ok: false, code: 1, output: JSON.stringify({
     picocolors: { current: '1.1.0', latest: '1.1.1' },
     nanoid: { current: '5.1.16', latest: '5.2.0' },
     'date-fns': { current: '2.30.0', latest: '4.4.0' },
     typescript: { current: '5.9.3', latest: '7.1.2' },
+    transitive: { current: '1.0.0', latest: '2.0.0' },
   }) });
   scout(ledger, repo, scan);
-  expect(scout(ledger, repo, scan).map(job => job.risk)).toEqual([3, 2, 1]);
+  const jobs = scout(ledger, repo, scan);
+  expect(jobs.map(job => job.dep)).toEqual(['date-fns', 'typescript', 'nanoid', 'picocolors']);
+  expect(jobs.map(job => job.risk)).toEqual([3, 3, 2, 1]);
 });
 
 test('bot metadata survives npm deduplication and repeated scans; majors precede security patches', () => {
@@ -31,13 +34,33 @@ test('bot metadata survives npm deduplication and repeated scans; majors precede
     const dependabot = args.includes('app/dependabot');
     const number = dependabot ? 123 : 45;
     const title = dependabot ? '[security] Bump picocolors from 1.1.0 to 1.1.1' : 'fix(deps): update dependency date-fns to v4';
-    return { ok: true, output: JSON.stringify([{ number, title, headRefName: 'bot', url: `https://github.com/${upstream}/pull/${number}` }]) };
+    return { ok: true, output: JSON.stringify([{ number, title, files: [{ path: 'package.json' }], headRefName: 'bot', url: `https://github.com/${upstream}/pull/${number}` }]) };
   };
   scout(ledger, repo, scan, upstream);
   const jobs = scout(ledger, repo, scan, upstream);
   expect(jobs.map(job => job.dep)).toEqual(['date-fns', 'picocolors', 'nanoid']);
   expect(jobs[0].source).toMatch(/pull\/45$/);
   expect(jobs[1]).toMatchObject({ security: 1, source: expect.stringMatching(/pull\/123$/) });
+});
+
+test('workflow-only, grouped and ambiguous bot PRs cannot supply upgrade evidence', () => {
+  const { ledger, repo } = crew();
+  const upstream = 'org/sample';
+  const workflow = '.github/workflows/check.yml';
+  const pr = (number: number, title: string, files: string[]) => ({ number, title, headRefName: 'bot',
+    url: `https://github.com/${upstream}/pull/${number}`, files: files.map(path => ({ path })) });
+  const title = 'Bump typescript from 5.9.3 to 6.0.0';
+  const run: Command = (_, program, args) => {
+    if (program === 'npm') return { ok: true, output: '{}' };
+    expect(args[args.indexOf('--json') + 1].split(',')).toContain('files');
+    return { ok: true, output: JSON.stringify([
+      pr(1, title, [workflow, '.github/workflows/test.yaml']),
+      pr(2, `${title} and vitest to 5.0.0`, ['package.json']),
+      pr(3, `${title} in the tooling group`, ['package.json']),
+      pr(4, 'Update dependency typescript to v6.0.1', [workflow, 'package-lock.json']),
+    ]) };
+  };
+  expect(scout(ledger, repo, run, upstream)).toMatchObject([{ dep: 'typescript', to: '6.0.1', source: expect.stringMatching(/pull\/4$/) }]);
 });
 
 test('scoped titles must describe one installed package and the exact old version', () => {

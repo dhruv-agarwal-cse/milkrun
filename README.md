@@ -26,7 +26,7 @@ Provide `ANTHROPIC_API_KEY` and `SONAR_TOKEN` through the process environment or
 npm start -- --repo fixtures/sample-app
 ```
 
-This is a **live** run. It may spend money and invoke Tirion. Milkrun copies the fixture, installs dependencies and tries the three upgrades. The date-fns upgrade exercises a real breaking import. Check the source diff and the retest evidence, not just the agent’s exit code. All fixture verdicts are HOLD or SKIP because there is no fork analysis. A previous completed run will not repeat identical jobs; use a fresh checkout for a new demonstration.
+This is a **live** run. It may spend money and invoke Tirion. Milkrun copies the fixture, installs dependencies and tries the available runtime and development upgrades. The date-fns upgrade exercises a real breaking import. Check the source diff and the retest evidence, not just the agent’s exit code. All fixture verdicts are HOLD or SKIP because there is no fork analysis. A previous completed run will not repeat identical jobs; use a fresh checkout for a new demonstration.
 
 ### Configure a real target
 
@@ -48,7 +48,7 @@ From Milkrun, run `npm start` for configured targets or `npm start -- --repo '~/
 ## What happens overnight
 
 1. **Foreman** stores jobs and step attempts in `.milkrun/ledger.db` and uses durable Omega runs and a SQLite tool journal. The same job keeps its run ID on restart.
-2. **Scout** combines `npm outdated --json` for direct runtime dependencies with open upstream Dependabot and Renovate PRs. It matches single-package version changes and preserves the upstream link. Major bumps precede security-marked updates, then other updates. Grouped or ambiguous titles are not treated as exact upgrades.
+2. **Scout** combines `npm outdated --json` for direct `dependencies` and `devDependencies` with open upstream Dependabot and Renovate PRs. It matches single-package version changes and preserves the upstream link. Major bumps precede security-marked updates, then other updates. Scout skips grouped or ambiguous bot PRs and those that only change GitHub workflows.
 3. **Reader** reads the target package’s changelog or GitHub releases and searches tracked source for imports and calls. An Anthropic agent through Omega returns validated JSON describing impact, breaking changes and call sites. Missing evidence cannot clear a major.
 4. **Fitter** installs the exact update on `milkrun/<dep>-<from>-to-<to>` in a dedicated worktree. A failed build or test triggers headless Tirion with diagnostics and Reader notes. It must edit actual non-test source files. Milkrun records JSON and diff stats, checks scope and reruns build and tests. The default is two calls per job, including Sonar repairs and interrupted attempts.
 5. **Inspector** tests three times, checks the GitHub identity, parent, remote and default branch, and pushes only to the fork. It creates or reuses a draft PR and waits up to 20 minutes for a matching Sonar PR revision. Unresolved issues go back to Fitter for at most two rounds, within the same call limit.

@@ -37,8 +37,8 @@ export function scout(ledger: Ledger, repo: string, run: Command = command, upst
     versions[dep] = { current: entries[dep]?.current ?? lock?.[`node_modules/${dep}`]?.version, latest: entries[dep]?.latest };
   }
   if (upstream) discoverBots(ledger, repo, run, upstream, versions);
-  for (const [dep, { current: from, latest: to }] of Object.entries(entries)) {
-    if (!Object.hasOwn(dependencies ?? {}, dep) || from === to) continue;
+  for (const [dep, { latest: to }] of Object.entries(entries)) {
+    if (!Object.hasOwn(versions, dep)) continue;
     const installed = versions[dep].current;
     if (!installed || !/^(?:@[\w.-]+\/)?[a-zA-Z0-9][\w.-]*$/.test(dep) || !version.test(installed) || !version.test(to)) {
       throw new Error('Expected installed npm packages with stable versions');
