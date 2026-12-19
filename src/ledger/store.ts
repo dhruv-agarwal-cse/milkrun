@@ -92,13 +92,28 @@ export class Ledger {
     this.db.prepare("UPDATE steps SET state='failed', finished=CURRENT_TIMESTAMP WHERE attempt_id=? AND state='started'").run(id);
   }
 
+  refreshVerdict(job: number, inspection: unknown, report: { verdict: string; reason: string }) {
+    this.transaction(() => {
+      const replace = this.db.prepare("UPDATE steps SET result=? WHERE job=? AND step=? AND state='done'");
+      replace.run(JSON.stringify(inspection), job, 'inspect');
+      replace.run(JSON.stringify(report), job, 'report');
+      this.db.prepare('UPDATE jobs SET verdict=? WHERE id=?').run(report.verdict, job);
+    });
+  }
+
   finish(id: number, result: unknown, state?: string) {
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    this.transaction(() => {
       this.db.prepare("UPDATE steps SET state='done',result=?,finished=CURRENT_TIMESTAMP WHERE attempt_id=?")
         .run(JSON.stringify(result), id);
       if (state) this.db.prepare(`UPDATE jobs SET state=?, verdict=json_extract(s.result,'$.verdict')
         FROM steps s WHERE jobs.id=s.job AND s.attempt_id=?`).run(state, id);
+    });
+  }
+
+  private transaction(write: () => void) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      write();
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
