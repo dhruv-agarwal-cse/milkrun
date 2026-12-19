@@ -3,3 +3,4 @@ node_modules/
 .milkrun/
 dist/
 .scannerwork/
+.DS_Store
