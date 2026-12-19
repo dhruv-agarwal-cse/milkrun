@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { Job, Ledger } from './store.ts';
 
@@ -8,6 +9,8 @@ export interface Shift {
   targets: string[];
   wake: number | null;
 }
+
+export const shiftContext = new AsyncLocalStorage<Shift>();
 
 export function duration(hours = '6.5') {
   const ms = Math.round(Number(hours) * 3_600_000);
