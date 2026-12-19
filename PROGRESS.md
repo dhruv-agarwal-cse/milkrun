@@ -1,28 +1,52 @@
-# Saturday build
+# Milkrun — Saturday handoff
 
-- M7: direct headless Tirion, source-only diff validation, pre-repair checkpoint and bounded crash recovery. Verified with fakes only.
-- M8: Anthropic via Omega for Reader and Clerk, validated JSON, durable model results, daily budget and rule-only verdicts. 32 offline tests passed.
-- M9: draft PRs, idempotent comments, revision-matched PR gate polling and bounded issue repair. 37 offline tests passed. Targets remain empty until configured.
-- M10: Scout deduplicates npm and upstream Dependabot/Renovate updates, records PR links and security signals, and ranks majors first. 39 offline tests passed. Next: README and final handoff.
+**Start here:** [README](README.md) · [Decisions](DECISIONS.md) · [External checks](BLOCKERS.md). Work is on `milkrun/overnight-build`, not `main`. No target forks are preconfigured.
+
+## Implemented
+
+- **M7:** Fitter uses the normal Tirion login and actual worktree edits. No proposal replay. The ledger records the response, changed-file stats and bounded attempts. A checkpoint protects the dependency bump if repair is interrupted.
+- **M8:** Real Omega Reader and Clerk calls in normal runs, validated impact evidence, rule-based verdicts, journaled calls and $5 nightly budget. The report falls back to recorded facts if prose is unavailable.
+- **M9:** Developer-owned fork checks, draft PR creation/reuse, a 20-minute PR analysis deadline, new-issue repair and idempotent verdict comments. The fixture never publishes or SHIPs.
+- **M10:** Upstream bot PR discovery, version-aware deduplication, security hints, priority ordering and report links. A bot lookup failure is reported and npm discovery continues.
+- **M11:** Setup, crew handoffs, safety rules, crash test and a sample report are in README. Tidy-up tightened test-path filtering and surfaced discovery failures.
+
+**Verified here:** strict typecheck, lint and 41 offline tests across 11 files. Tests use mocked model, Tirion, GitHub and Sonar responses, local Git worktrees and real SIGKILLs. No live Tirion invocation or target-repository writes were performed for M7–M11. Public SonarCloud returned zero issues but no green main gate (`NONE`); the build branch was not found. The live path remains unverified.
 
 ## Needs a Terminal check
 
-- After configuring a fork and its PR analysis: `gh auth status`, then `npm start`. Verify only fork drafts, matching Sonar PR results and one verdict comment per revision.
+Run these in an ordinary Terminal, not inside another Tirion session. Use a fresh checkout for a fresh demonstration: the previous ledger intentionally skips completed jobs. Never clear the ledger to resume. The live checks below may incur charges.
 
-- `npm run smoke:omega` — verify configured Anthropic access and paid usage reporting.
+1. **Setup.** Install Node 22.18+, Git, tar, GitHub CLI and Tirion. Sign in to Tirion normally and provide `ANTHROPIC_API_KEY` and `SONAR_TOKEN` as described in README. From this checkout:
 
-- `npm run smoke:tirion` — isolated smoke. For the normal login, run `npm start -- --repo fixtures/sample-app` in a fresh checkout with dependencies installed. Verify an actual source diff and a passing retest, not just a successful exit.
+   ```sh
+   npm ci
+   gh auth status
+   npm run typecheck
+   npm run lint
+   npm test
+   npm run build
+   ```
 
-## Previous night (historical)
+2. **Optional isolated checks.** `npm run smoke:omega` checks Anthropic through Omega. `npm run smoke:tirion` uses the isolated smoke profile, not the normal login. Inspect the printed worktree and retest result. Do not count these as production verification.
 
-**Start here:** `npm ci`, then `npm start -- --repo fixtures/sample-app`. Read `reports/2026-12-18.md` or `reports/2026-12-18.html`. The fixture is copied into an isolated local Git repo. On interruption, restart with `npm start`. Run `npm test -- resume` for a disposable crash test. Do not delete the ledger to resume.
+3. **Production fixture.** Use an unused checkout with an empty targets list. Run:
 
-**Result:** Three HOLDs. All three updates passed Inspector 3/3, including the date-fns migration from Tirion’s recorded suggestion. None has a verified Cloud gate; nanoid also needs a major-version compatibility review. No PRs or default-branch changes. This was a short validation run, not the six-hour unattended demonstration.
+   ```sh
+   npm start -- --repo fixtures/sample-app
+   ```
 
-- M0: npm toolchain, config and starter test ready. `npm ci`, then `npm start`; check with `npm run typecheck`, `npm run lint`, `npm test`. Pushed on `milkrun/overnight-build`. No Sonar credentials available; cloud gate unverified.
-- M1: SQLite ledger, both timelines, Foreman and effect reconciliation ready. `npm test -- resume` passed five consecutive runs, each killing before and after a side effect.
-- M2: Omega durable run, journal and mocked role dispatch pass both crash cases with stable IDs. `npm run smoke:omega` succeeded on invocation two (first refused before dispatch; one live call total). Fixture added below. Cloud gate remains NONE; see BLOCKERS.md.
-- M3: the three runtime updates are documented in `fixtures/sample-app/UPGRADES.md`. From that folder run `npm ci`, `npm run build`, `npm test`. Baseline passes.
-- M4: Scout/Fitter and `npm run smoke:tirion` implemented. Both live invocations used; neither passed directly. Tirion returned the correct date-fns edit but its mutation lock blocked writing. Offline application of that recorded suggestion in the same worktree passed build and test. Do not rerun tonight.
-- M5: Inspector, Clerk and reports are working. Killed the real sample during job 1’s second Inspector test. Restart preserved ten completed attempts, finished all three jobs and left no started attempts. Re-running the exact CLI left the attempt count unchanged. A fresh run independently verified three local commits and nine passing inspections. Typecheck, lint, build, npm audit and 19 tests passed.
-- Remaining: the live Tirion command itself did not finish green and the build branch has no Cloud analysis. See BLOCKERS.md. The scanner adapter reads existing results; it never sends source. No more live smoke calls tonight. M6 is gated on the outstanding checks; no README yet.
+   Verify Reader notes, an actual Tirion source edit for date-fns, successful build and retest, Inspector’s three runs and a Clerk report. The fixture should say “quality gate not checked” and never SHIP. Check `runs/` for separate Reader and Clerk model-cost events and `reports/` for both formats.
+
+4. **Fork only.** Set `targets` in `milkrun.config.ts` as shown in README. Confirm the configured clone’s origin is your fork and SonarCloud analyzes its draft PRs. This command **pushes job branches, opens drafts and posts comments on your fork**:
+
+   ```sh
+   npm start
+   ```
+
+   Check upstream bot links, the tested SHA in the fork draft, its matching Sonar PR analysis, any repair rounds and exactly one verdict comment. Run `npm start` again to verify reuse. No upstream changes or merges should occur.
+
+5. **Crash recovery.** Run `npm test -- resume` for disposable recovery checks. For a live kill, use the fresh-fixture sequence in README under “Pull the plug”; restart with `npm start`. Check the `RESUMED` line and unchanged completed attempts. A six-hour unattended demonstration is still outstanding.
+
+## Previous build history
+
+M0–M5 delivered the scaffold, ledger, dual timelines, durable Omega runs and sample project. The first crash test passed five consecutive runs. The 2026-12-18 [Markdown](reports/2026-12-18.md) and [HTML](reports/2026-12-18.html) reports record three HOLDs and an earlier offline migration; they are historical, not proof of the new live path. M11 replaces the deferred M6 README.

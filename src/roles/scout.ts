@@ -12,6 +12,17 @@ function rank(from: string, to: string) {
   return a[1] === b[1] ? 1 : 2;
 }
 
+function discoverBots(ledger: Ledger, repo: string, run: Command, upstream: string, versions: Record<string, Version>) {
+  try {
+    for (const pull of botPulls(repo, upstream, run)) {
+      const update = parseBot(pull, versions);
+      if (update) ledger.enqueue({ repo, ...update, risk: rank(update.from, update.to) });
+    }
+  } catch {
+    log('Scout', 0, 'bot-prs', 'failed', `Cannot verify upstream PRs for ${upstream}; using npm only`);
+  }
+}
+
 export function scout(ledger: Ledger, repo: string, run: Command = command, upstream?: string) {
   const { dependencies, devDependencies } = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'));
   const scan = run(repo, 'npm', ['outdated', '--json']);
@@ -25,12 +36,7 @@ export function scout(ledger: Ledger, repo: string, run: Command = command, upst
   for (const dep of Object.keys({ ...dependencies, ...devDependencies })) {
     versions[dep] = { current: entries[dep]?.current ?? lock?.[`node_modules/${dep}`]?.version, latest: entries[dep]?.latest };
   }
-  if (upstream) {
-    for (const pull of botPulls(repo, upstream, run)) {
-      const update = parseBot(pull, versions);
-      if (update) ledger.enqueue({ repo, ...update, risk: rank(update.from, update.to) });
-    }
-  }
+  if (upstream) discoverBots(ledger, repo, run, upstream, versions);
   for (const [dep, { current: from, latest: to }] of Object.entries(entries)) {
     if (!Object.hasOwn(dependencies ?? {}, dep) || from === to) continue;
     const installed = versions[dep].current;

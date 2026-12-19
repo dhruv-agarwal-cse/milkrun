@@ -14,7 +14,10 @@ function notes(dir: string, job: Job) {
 }
 
 export function editable(path: string) {
-  return path.startsWith('src/') && !/(^|\/)(__tests__|tests?|specs?|__snapshots__)(\/|$)|[.-](test|spec)\.|\.snap$|lock(?:\.json)?$|shrinkwrap\.json$|lock\.ya?ml$/i.test(path);
+  if (!path.startsWith('src/')) return false;
+  const test = /(?:^|[./_-])(?:tests?|specs?|snapshots?)(?:[./_-]|$)|\.snap$/i;
+  const lock = /(?:lock(?:\.json|\.ya?ml)?|shrinkwrap\.json)$/i;
+  return !test.test(path) && !lock.test(path);
 }
 
 function audit(run: Command, dir: string, job: Job, head: string, files: string[]) {

@@ -41,7 +41,7 @@ test('one worktree, failed build, bounded migration and retest with journaled JS
   expect(calls).toHaveLength(2);
 });
 
-test.each(['src/ticket.test.ts', 'package-lock.json', 'README.md', 'src/new.spec.ts'])('rejects changes to %s', async file => {
+test.each(['src/ticket.test.ts', 'package-lock.json', 'README.md', 'src/new.spec.ts', 'src/test.ts'])('rejects changes to %s', async file => {
   const { ledger, job } = setup();
   const run: Command = (cwd, program, args) => {
     if (program === 'git') return command(cwd, program, args);
@@ -75,6 +75,11 @@ test.each([1, 2])('interruption resets only the job tree and respects a limit of
 
 test('invalid output and timeouts cannot be migrations', async () => {
   const { ledger, job } = setup();
-  const repair = headless((_, program) => program === 'git' ? { ok: true, output: 'src/ticket.ts' } : { ok: false, output: 'timeout' });
-  expect(await refit(ledger, job, { repair }, 'migration', 'broken')).toMatchObject({ ok: false });
+  const run: Command = (cwd, program, args) => {
+    if (program === 'git') return command(cwd, program, args);
+    if (program === 'tirion') return { ok: false, output: 'timeout' };
+    return { ok: args[0] === 'install', output: 'broken' };
+  };
+  const result = await fit(ledger, job, { run, repair: headless(run) });
+  expect(result).toMatchObject({ ok: false, reason: expect.stringContaining('timed out') });
 });

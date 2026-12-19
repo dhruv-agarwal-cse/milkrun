@@ -49,6 +49,13 @@ test('scoped titles must describe one installed package and the exact old versio
   expect(parse('Update all non-major dependencies')).toBeUndefined();
 });
 
+test('unavailable bot discovery keeps npm jobs without inventing PR evidence', () => {
+  const { ledger, repo } = crew();
+  const run: Command = (_, program) => program === 'gh' ? { ok: false, output: 'offline' } :
+    { ok: false, code: 1, output: JSON.stringify({ nanoid: { current: '5.1.16', latest: '6.0.2' } }) };
+  expect(scout(ledger, repo, run, 'org/sample')).toMatchObject([{ dep: 'nanoid', source: null }]);
+});
+
 test('npm errors cannot pass as empty scans', () => {
   const { ledger, repo } = crew();
   expect(() => scout(ledger, repo, () => ({ ok: false, code: 1, output: '{"error":{}}' }))).toThrow('registry');

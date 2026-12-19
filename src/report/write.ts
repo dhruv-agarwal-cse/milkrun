@@ -14,7 +14,7 @@ function accounting(date: string) {
     const time = Date.parse(row.ts);
     const key = `${row.role}:${row.job}:${row.step}`;
     if (row.event === 'started') starts.set(key, time);
-    if (row.event === 'done' && ['read', 'fit', 'inspect', 'report'].includes(row.step)) {
+    if (row.event === 'done' && (['read', 'fit', 'inspect', 'report'].includes(row.step) || row.step.startsWith('model:Clerk:'))) {
       stats.seconds += (time - (starts.get(key) ?? time)) / 1000;
       starts.delete(key);
     }
@@ -49,6 +49,8 @@ export function render(ledger: Ledger, jobs: Job[], date: string, prose: Prose =
       failures.push(`${job.dep}: ${clean(fit.reason)}; ${clean(gate.detail)}`);
     }
   }
+  const failed = entries(date).filter(row => row.event === 'failed');
+  for (const row of failed) failures.push(`${row.role}: ${clean(row.detail)}`);
   if (stopped) failures.push('Nightly budget exhausted. Remaining jobs stay queued.');
   const section = (title: string, rows: string[], intro?: string) =>
     `## ${title}\n\n${intro && rows.length ? clean(intro) + '\n\n' : ''}${rows.length ? rows.map(row => `- ${row}`).join('\n') : 'None.'}`;
