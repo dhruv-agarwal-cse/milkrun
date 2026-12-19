@@ -12,6 +12,12 @@ export interface Shift {
 
 export const shiftContext = new AsyncLocalStorage<Shift>();
 
+export class ShiftEnded extends Error {}
+
+export function shiftDeadline() {
+  return shiftContext.getStore()?.ends ?? Infinity;
+}
+
 export function duration(hours = '6.5') {
   const ms = Math.round(Number(hours) * 3_600_000);
   if (!Number.isSafeInteger(ms) || ms <= 0 || !Number.isFinite(new Date(Date.now() + ms).getTime())) {

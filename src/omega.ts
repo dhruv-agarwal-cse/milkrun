@@ -1,6 +1,7 @@
 import { runAgent, tool, SqliteDurableRunStore, SqliteOmegaDurableTaskJournalStore,
   type ModelProvider } from '@future-agi/omega-core';
 import type { Job } from './ledger/store.ts';
+import { ShiftEnded } from './ledger/shift.ts';
 import type { Step } from './roles/foreman.ts';
 
 // Deterministic tool routing is separate from Reader and Clerk model calls.
@@ -37,11 +38,21 @@ export async function openCrew(root: string) {
     const { id: runId } = await record(job);
     const name = `step_${attempt}`;
     const provider = dispatcher(name);
+    // Omega serializes tool errors. Preserve a cooperative pause across that boundary.
+    let paused = false;
     const action = tool({ name, description: step.name, inputSchema: {},
-      execute: async () => JSON.stringify(await step.run(job, attempt)) });
+      execute: async () => {
+        try { return JSON.stringify(await step.run(job, attempt)); }
+        catch (error) {
+          if (!(error instanceof ShiftEnded)) throw error;
+          paused = true;
+          return 'null';
+        }
+      } });
     const result = await runAgent({ name: step.role, model: provider.id, tools: [action],
       instructions: `Execute ${step.name} once.` }, step.name, { providers: [provider],
       run: { sessionId: runId, journal: { store, runId, epochId: name } } });
+    if (paused) throw new ShiftEnded();
     const output = result.toolResults[0];
     if (!output?.ok || typeof output.content !== 'string') throw new Error(output?.error ?? 'Omega dispatch failed');
     await runs.checkpoint(runId, { status: 'running', reason: step.name, metadata: { attempt } });
