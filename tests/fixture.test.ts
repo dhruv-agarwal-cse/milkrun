@@ -1,10 +1,16 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { copyFixture } from '../src/tools/fixture.ts';
 
 test('fixture copies are isolated, clean git repos with three runtime dependencies', () => {
-  const cwd = copyFixture();
+  vi.stubEnv('PATH', '');
+  let cwd: string;
+  try {
+    cwd = copyFixture();
+  } finally {
+    vi.unstubAllEnvs();
+  }
   try {
     expect(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim()).toBe(cwd);
     const { dependencies } = JSON.parse(readFileSync(`${cwd}/package.json`, 'utf8'));

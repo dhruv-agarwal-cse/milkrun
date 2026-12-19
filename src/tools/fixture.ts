@@ -7,7 +7,9 @@ export function copyFixture() {
   const cwd = mkdtempSync(resolve('.milkrun/sample-'));
   const files = ['src', 'package.json', 'package-lock.json', 'tsconfig.json', '.gitignore', 'UPGRADES.md'];
   for (const file of files) cpSync(join('fixtures/sample-app', file), join(cwd, file), { recursive: true });
-  const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  const git = (...args: string[]) => execFileSync('/usr/bin/git', args, {
+    cwd, encoding: 'utf8', env: { ...process.env, PATH: '/usr/bin:/bin' },
+  });
   git('init', '-q', '-b', 'milkrun/fixture');
   git('add', '--', ...files);
   const staged = git('status', '--short').trimEnd().split('\n');
