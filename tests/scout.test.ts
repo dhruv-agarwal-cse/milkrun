@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { queue } from '../src/ledger/store.ts';
 import { log } from '../src/ledger/log.ts';
 import { parseBot } from '../src/tools/bots.ts';
 import type { Command } from '../src/tools/command.ts';
@@ -7,7 +8,7 @@ import { crew } from './crew.ts';
 
 vi.mock('../src/ledger/log.ts', () => ({ log: vi.fn() }));
 
-test('npm exit 1 queues unique direct runtime and development jobs in descending risk order', () => {
+test('npm exit 1 queues unique direct runtime and development jobs in patch, minor, major order', () => {
   const { ledger, repo } = crew();
   const scan = () => ({ ok: false, code: 1, output: JSON.stringify({
     picocolors: { current: '1.1.0', latest: '1.1.1' },
@@ -18,11 +19,11 @@ test('npm exit 1 queues unique direct runtime and development jobs in descending
   }) });
   scout(ledger, repo, scan);
   const jobs = scout(ledger, repo, scan);
-  expect(jobs.map(job => job.dep)).toEqual(['date-fns', 'typescript', 'nanoid', 'picocolors']);
-  expect(jobs.map(job => job.risk)).toEqual([3, 3, 2, 1]);
+  expect(jobs.map(job => job.dep)).toEqual(['picocolors', 'nanoid', 'date-fns', 'typescript']);
+  expect(jobs.map(job => job.risk)).toEqual([1, 2, 3, 3]);
 });
 
-test('bot metadata survives npm deduplication and repeated scans; majors precede security patches', () => {
+test('bot metadata survives npm deduplication and repeated scans; security patches precede other PRs', () => {
   const { ledger, repo } = crew();
   const upstream = 'org/sample';
   const scan: Command = (_, program, args) => {
@@ -39,9 +40,29 @@ test('bot metadata survives npm deduplication and repeated scans; majors precede
   };
   scout(ledger, repo, scan, upstream);
   const jobs = scout(ledger, repo, scan, upstream);
-  expect(jobs.map(job => job.dep)).toEqual(['date-fns', 'picocolors', 'nanoid']);
-  expect(jobs[0].source).toMatch(/pull\/45$/);
-  expect(jobs[1]).toMatchObject({ security: 1, source: expect.stringMatching(/pull\/123$/) });
+  expect(jobs.map(job => job.dep)).toEqual(['picocolors', 'date-fns', 'nanoid']);
+  expect(jobs[1].source).toMatch(/pull\/45$/);
+  expect(jobs[0]).toMatchObject({ security: 1, source: expect.stringMatching(/pull\/123$/) });
+});
+
+test('queue alternates targets within each tier and resumes unfinished work first', () => {
+  const { ledger } = crew();
+  function add(repo: string, dep: string, risk: number, source?: string, security = 0) {
+    ledger.enqueue({ repo, dep, risk, source, security, from: '1', to: '2' });
+  }
+  add('a', 'major', 3);
+  add('a', 'a1', 1);
+  add('a', 'a2', 1);
+  add('b', 'b1', 1);
+  add('c', 'c1', 1);
+  add('b', 'minor', 2);
+  add('a', 'bot', 3, 'pr');
+  add('c', 'security', 3, 'pr', 1);
+  const next = () => queue(['a', 'b', 'c'].map(repo => ledger.jobs(repo)));
+  expect(next().map(job => job.dep)).toEqual(['security', 'bot', 'a1', 'b1', 'c1', 'a2', 'minor', 'major']);
+  ledger.finish(ledger.start(next()[0].id, 'report'), { verdict: 'HOLD' }, 'reported');
+  ledger.finish(ledger.start(next().at(-1)!.id, 'read'), {}, 'read');
+  expect(next().map(job => job.dep)).toEqual(['major', 'bot', 'a1', 'b1', 'c1', 'a2', 'minor']);
 });
 
 test('workflow-only, grouped and ambiguous bot PRs cannot supply upgrade evidence', () => {

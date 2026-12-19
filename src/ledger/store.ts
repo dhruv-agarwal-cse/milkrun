@@ -8,6 +8,25 @@ export interface Job extends Update {
   verdict: 'HOLD' | 'SHIP' | 'SKIP' | null;
 }
 
+function priority(job: Job) {
+  if (job.source) return job.security ? 0 : 1;
+  return 1 + job.risk;
+}
+
+// Take one job per repository per pass within each priority tier.
+export function queue(groups: Job[][]) {
+  const ranked = groups.flatMap(jobs => {
+    const counts = new Map<number, number>();
+    return jobs.filter(job => job.state !== 'reported').map(job => {
+      const tier = job.state === 'queued' ? priority(job) : -1;
+      const turn = counts.get(tier) ?? 0;
+      counts.set(tier, turn + 1);
+      return { job, tier, turn };
+    });
+  });
+  return ranked.sort((a, b) => a.tier - b.tier || a.turn - b.turn).map(item => item.job);
+}
+
 export class Ledger {
   readonly db: DatabaseSync;
 
@@ -44,7 +63,8 @@ export class Ledger {
   }
 
   jobs(repo: string): Job[] {
-    return this.db.prepare('SELECT * FROM jobs WHERE repo=? ORDER BY (risk=3) DESC,security DESC,risk DESC,id').all(repo) as unknown as Job[];
+    const jobs = this.db.prepare('SELECT * FROM jobs WHERE repo=? ORDER BY id').all(repo) as unknown as Job[];
+    return jobs.sort((a, b) => priority(a) - priority(b));
   }
 
   attempt(job: number, step: string) {
