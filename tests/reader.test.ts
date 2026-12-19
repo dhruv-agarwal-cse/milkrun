@@ -27,6 +27,21 @@ function commands(packaged: boolean): Command {
   };
 }
 
+test('Reader keeps aliases and require bindings but skips long unterminated declarations', async () => {
+  const { ledger, job } = setup();
+  const imports = [
+    `import ${' '.repeat(50000)}unfinished;`,
+    `import type { Day, format as show }   from 'date-fns';`,
+    `const { parse: read } = require('date-fns');`,
+    `import defaultName from 'date-fns/format';`,
+  ].join('\n');
+  const git = vi.fn().mockReturnValueOnce({ ok: true, output: imports }).mockReturnValue({ ok: true, output: '' });
+  const run: Command = (dir, program, args) => program === 'git' ? git(args) : commands(true)(dir, program, args);
+  await readUpdate(ledger, job, { ask: async () => JSON.stringify(reading), stopped: () => false }, run);
+  expect(git).toHaveBeenLastCalledWith(['grep', '-n', '-F', '-e', 'Day', '-e', 'format', '-e', 'show',
+    '-e', 'parse', '-e', 'read', '-e', 'defaultName', '--', 'src']);
+});
+
 test.each([true, false])('Reader bounds versions and supplies usage; packaged=%s', async packaged => {
   const { ledger, job } = setup();
   const ask = vi.fn(async () => JSON.stringify(reading));

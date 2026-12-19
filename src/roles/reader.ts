@@ -44,12 +44,33 @@ function releases(ledger: Ledger, job: Job, run: Command) {
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 
+function bindingNames(source: string) {
+  const names: string[] = [];
+  let start: number | undefined;
+  // Scan delimiters once, even for long declarations with no closing `from` or `=`.
+  for (const token of source.matchAll(/\b(?:import|const)\s|\sfrom|[=;]/g)) {
+    const [text] = token;
+    if (text.startsWith('import') || text.startsWith('const')) {
+      start ??= token.index + text.length;
+      continue;
+    }
+    if (start !== undefined && text !== ';') {
+      const bindings = source.slice(start, token.index).match(/[\w$]+/g) ?? [];
+      for (const name of bindings) {
+        if (name !== 'as' && name !== 'type') names.push(name);
+        if (names.length === 24) return names;
+      }
+    }
+    start = undefined;
+  }
+  return names;
+}
+
 function usage(job: Job, run: Command) {
   const grep = (...patterns: string[]) => run(job.repo, 'git', ['grep', '-n', '-F', ...patterns.flatMap(p => ['-e', p]), '--', 'src']);
   const imports = grep(`'${job.dep}`, `"${job.dep}`);
   if (!imports.ok) return '';
-  const names = [...imports.output.matchAll(/\b(?:import|const)\s+([^=;]+?)(?:\s+from|\s*=)/g)]
-    .flatMap(match => match[1].match(/[\w$]+/g) ?? []).filter(name => !['as', 'type'].includes(name)).slice(0, 24);
+  const names = bindingNames(imports.output);
   const calls = names.length ? grep(...names) : imports;
   return `${imports.output}\n${calls.ok ? calls.output : ''}`.slice(0, 10000);
 }
