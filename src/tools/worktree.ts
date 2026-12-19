@@ -12,10 +12,21 @@ export function tree(ledger: Ledger, job: Job) {
   return resolve(ledger.root, 'trees', String(job.id));
 }
 
-export function checkpoint(dir: string, job: Job, run: Command): Outcome {
+export function restoreGenerated(dir: string, job: Job, run: Command): Outcome {
   const git = (...args: string[]) => run(dir, 'git', args);
   const current = git('branch', '--show-current');
   if (!current.ok || current.output.trim() !== branch(job)) return { ok: false, output: 'Unexpected worktree branch' };
+  // A missing pathspec fails the whole checkout. Only restore directories present in this commit.
+  const tracked = git('ls-tree', '-d', '--name-only', 'HEAD', '--', 'dist', 'lib');
+  if (!tracked.ok) return tracked;
+  const dirs = tracked.output.split('\n').filter(path => path === 'dist' || path === 'lib');
+  return dirs.length ? git('checkout', 'HEAD', '--', ...dirs) : tracked;
+}
+
+export function checkpoint(dir: string, job: Job, run: Command): Outcome {
+  const git = (...args: string[]) => run(dir, 'git', args);
+  const restored = restoreGenerated(dir, job, run);
+  if (!restored.ok) return restored;
   const changes = git('diff', '--name-only', 'HEAD');
   if (!changes.ok) return changes;
   if (changes.output.trim()) {
