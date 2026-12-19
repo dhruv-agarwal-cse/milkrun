@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { decide } from '../src/roles/clerk.ts';
+import { decide, parseProse } from '../src/roles/clerk.ts';
 import type { Inspection } from '../src/roles/inspector.ts';
 import { render } from '../src/report/write.ts';
 import { crew } from './crew.ts';
@@ -12,6 +12,10 @@ test('a major needs migration evidence, a blocked peer needs a retry condition',
   ledger.enqueue({ repo, dep: 'date-fns', from: '2.30.0', to: '4.4.0', risk: 3 });
   const [job] = ledger.jobs(repo);
   expect(decide(job, evidence).verdict).toBe('HOLD');
+  const unaffected = { affectsUs: false, callSites: [], notes: 'unaffected', breakingChanges: [] };
+  expect(decide(job, evidence, unaffected).verdict).toBe('SHIP');
+  expect(decide(job, { ...evidence, passes: 2 }, unaffected).verdict).toBe('HOLD');
+  expect(parseProse('{"review":"SHIP it!","cost":"Quiet night."}')).toEqual({ cost: 'Quiet night.' });
   const fit = { ...evidence.fit, migrated: true };
   expect(decide(job, { ...evidence, fit }).verdict).toBe('SHIP');
   expect(decide(job, { ...evidence, fit: { ok: false, peer: true, reason: 'conflict' } })).toMatchObject({

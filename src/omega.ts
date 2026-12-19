@@ -3,7 +3,7 @@ import { runAgent, tool, SqliteDurableRunStore, SqliteOmegaDurableTaskJournalSto
 import type { Job } from './ledger/store.ts';
 import type { Step } from './roles/foreman.ts';
 
-// No model traffic during unattended builds. The provider requests exactly one named tool.
+// Deterministic tool routing is separate from Reader and Clerk model calls.
 function dispatcher(name: string): ModelProvider {
   let sent = false;
   return {
@@ -49,7 +49,7 @@ export async function openCrew(root: string) {
   }
 
   return {
-    dispatch,
+    dispatch, record, store,
     async complete(job: Job) {
       const run = await record(job);
       if (run.status !== 'succeeded') await runs.update(run.id, { status: 'succeeded', endedAt: new Date().toISOString() });

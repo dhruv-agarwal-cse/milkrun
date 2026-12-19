@@ -14,6 +14,7 @@ test('a mocked Tirion edit produces a local commit and a HOLD; restart does not 
   ledger.enqueue({ repo, dep: 'date-fns', from: '2.30.0', to: '4.4.0', risk: 3 });
   const run: Command = (cwd, program, args) => {
     if (program === 'git') return command(cwd, program, args);
+    if (['pack', 'view'].includes(args[0])) return { ok: false, output: '' };
     const source = readFileSync(`${cwd}/src/ticket.ts`, 'utf8');
     if (program === 'tirion') {
       writeFileSync(`${cwd}/src/ticket.ts`, source.replace('import format', 'import { format }'));
@@ -26,13 +27,14 @@ test('a mocked Tirion edit produces a local commit and a HOLD; restart does not 
     return { ok: true, output: 'passed' };
   };
   const tools = { run: vi.fn(run), repair: headless(run) };
-  await runCrew(ledger, repo, fakeSonar(), tools);
+  const ai = { ask: async () => '', stopped: () => false };
+  await runCrew(ledger, repo, fakeSonar(), tools, ai);
   const [job] = ledger.jobs(repo);
   expect(job.verdict).toBe('HOLD');
   expect(ledger.result(job.id, 'fit')).toMatchObject({ migrated: true });
   expect(ledger.result(job.id, 'revision:0')).toMatchObject({ ok: true });
   expect(command(tree(ledger, job), 'git', ['log', '-1', '--format=%s']).output).toContain('update date-fns');
   tools.run.mockClear();
-  await runCrew(ledger, repo, fakeSonar(), tools);
+  await runCrew(ledger, repo, fakeSonar(), tools, ai);
   expect(tools.run).not.toHaveBeenCalled();
 });

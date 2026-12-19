@@ -7,8 +7,7 @@
 ## 0. Scope
 **MUST (Saturday):** Foreman + ledger + resume, Scout, Fitter (with Tirion headless), Inspector
 (tests + SonarQube gate), Clerk (verdicts + Morning Report). npm/TypeScript target repos only.
-**STRETCH (only after a full end-to-end job works):** Reader (changelog + reachability),
-the "uncovered call sites can't SHIP" coverage rule, draft PRs, a nicer report design.
+Reader and fork-only draft analysis PRs are required. Coverage-based verdict rules and report design are deferred.
 
 ## 1. The problem (why this exists)
 - Teams get dozens of bot dependency PRs a week and end up rubber-stamping them ("CI passed, merge").
@@ -32,14 +31,13 @@ the "uncovered call sites can't SHIP" coverage rule, draft PRs, a nicer report d
 |---|---|---|
 | **Foreman** | Owns the ledger, schedules jobs, enforces budget, resumes after crash | everyone |
 | **Scout** | Lists outdated deps AND open bot update PRs (Dependabot/Renovate), especially ones failing CI, per target repo; ranks by risk (major/minor/patch, CVE, call-site count) | Reader / Fitter |
-| **Reader** *(stretch)* | Pulls release notes/changelog between versions; extracts breaking changes; maps them to call sites in our code (reachability) | Fitter or Clerk (if unaffected) |
+| **Reader** | Pulls release notes/changelog between versions; extracts breaking changes; maps them to call sites in our code (reachability) | Fitter or Clerk (if unaffected) |
 | **Fitter** | In a fresh git worktree: bumps version, installs, builds; if broken, calls **Tirion headless** to migrate call sites | Inspector |
 | **Inspector** | Runs tests 3x (flake vs real), runs SonarQube analysis on the branch, reads quality gate + coverage of touched lines. Any NEW SonarQube issue introduced by the fix goes back to Fitter → Tirion (max 2 loops) before a verdict | Clerk (or back to Fitter) |
 | **Clerk** | Assigns verdict, writes evidence bundle, opens draft PR only for SHIP, writes the Morning Report | — |
 
 ### Verdicts
-- **SHIP** — tests green 3/3, quality gate passed, breaking changes either unreachable or migrated,
-  AND the lines that call changed APIs are covered by tests.
+- **SHIP** — tests green 3/3, quality gate passed, no new issues. Majors require Reader to establish no impact or a successful migration.
 - **HOLD** — needs a human; state exactly why (e.g. "behaviour change in `parseDate`, call sites not covered by tests").
 - **SKIP** — not worth doing now (e.g. peer deps not ready for this major); state when to retry.
 
@@ -70,7 +68,7 @@ tirion --prompt "<migration task + breaking-change notes + file list>" \
   an Anthropic API key is the fallback if subscription limits are hit.
 - **Omega agents**: Anthropic API key from `.env` (`ANTHROPIC_API_KEY`), model id set in `milkrun.config.ts`.
 - Keep LLM calls few and small: npm, git, tests and the scanner are plain code (tools), not LLM work.
-  The LLM decides verdicts, summarises changelogs and writes the report. Log `cost_usd` per call.
+  Omega Reader summarises changelogs and Clerk writes prose from facts. Only `decide()` assigns verdicts. Log `cost_usd` per call. Default budget: $5/night; finish the current job and report when exhausted.
 
 ## 6. Safety
 - Only write to `milkrun/*` branches on repos listed in `milkrun.config.ts`. Never push to the default

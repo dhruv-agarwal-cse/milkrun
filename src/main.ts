@@ -1,3 +1,4 @@
+import { agents } from './agents.ts';
 import { parseArgs } from 'node:util';
 import config from '../milkrun.config.ts';
 import { Ledger, type Job } from './ledger/store.ts';
@@ -9,7 +10,7 @@ import { headless } from './tools/tirion.ts';
 import { cloudSonar, fakeSonar } from './tools/sonar.ts';
 import { source, targets } from './tools/targets.ts';
 
-if (Object.keys(config.sonarProjects).length && !process.env.SONAR_TOKEN) {
+if (!process.env.ANTHROPIC_API_KEY || !process.env.SONAR_TOKEN) {
   try { process.loadEnvFile(); } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
@@ -19,6 +20,7 @@ const selected = targets(values.repo);
 if (!selected.length) console.log('No targets. Try npm start -- --repo fixtures/sample-app');
 const ledger = new Ledger();
 const jobs: Job[] = [];
+const ai = agents(ledger);
 try {
   for (const target of selected) {
     const repo = source(target);
@@ -27,11 +29,12 @@ try {
     const project = config.sonarProjects[target];
     const token = process.env.SONAR_TOKEN;
     const sonar = token && project ? cloudSonar(project, token) : fakeSonar(token ? 'no configured Sonar project' : undefined);
-    await runCrew(ledger, repo, sonar, { repair: headless() });
+    await runCrew(ledger, repo, sonar, { repair: headless(), stopped: ai.stopped }, ai);
     jobs.push(...ledger.jobs(repo));
+    if (ai.stopped()) break;
   }
   if (selected.length) {
-    writeReport(ledger, jobs);
+    await writeReport(ledger, jobs, ai);
     log('Clerk', 0, 'publish', 'done', `${jobs.length} verdicts`);
   }
 } finally {

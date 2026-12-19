@@ -1,5 +1,7 @@
 # Unattended decisions
 
+- M8: Missing or malformed release evidence cannot clear a major. Use deterministic report sections when prose is invalid, interrupted or over budget. Never retry a paid call whose outcome is indeterminate.
+
 - M7 supersedes the previous night’s replay policy. Checkpoint the installed bump locally before Tirion, so a scoped cleanup cannot undo installation. Count every started call against the job limit. A no-op cannot count as migration.
 
 - M0: Work on `milkrun/overnight-build`, never push main. Use Node's native TypeScript loader and SQLite to match Omega's Node floor. Core 1.5.0 includes the provider and installs memory itself. Default to a $2 nightly ceiling and Sonnet 4.6.

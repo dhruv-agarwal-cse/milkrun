@@ -31,12 +31,13 @@ export async function once<T>(ledger: Ledger, job: Job, step: Step<T>): Promise<
   return result;
 }
 
-export async function foreman(ledger: Ledger, repo: string, steps: Step[]) {
+export async function foreman(ledger: Ledger, repo: string, steps: Step[], stopped = () => false) {
   const jobs = ledger.jobs(repo);
   const completed = jobs.filter(job => job.state === 'reported').length;
   const crew = await openCrew(ledger.root);
   try {
     for (const job of jobs) {
+      if (job.state === 'queued' && !ledger.attempt(job.id, steps[0].name) && stopped()) break;
       if (job.state !== 'reported') await resume(job);
       await crew.complete(job);
     }

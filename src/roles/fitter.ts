@@ -7,7 +7,7 @@ import { checkpoint, prepare, recoverRepair, tree } from '../tools/worktree.ts';
 import { once } from './foreman.ts';
 
 export interface Fit { ok: boolean; reason: string; peer?: boolean; migrated?: boolean }
-export interface Tools { run?: Command; repair?: Repair; limit?: number }
+export interface Tools { run?: Command; repair?: Repair; limit?: number; stopped?: () => boolean }
 
 async function check(ledger: Ledger, job: Job, run: Command, label: string) {
   const dir = tree(ledger, job);
@@ -22,6 +22,7 @@ async function check(ledger: Ledger, job: Job, run: Command, label: string) {
 export async function refit(ledger: Ledger, job: Job, tools: Tools, label: string, failure: string): Promise<Fit> {
   const repair = tools.repair;
   if (!repair) return { ok: false, reason: 'No repair provider' };
+  if (tools.stopped?.()) return { ok: false, reason: 'Nightly budget exhausted' };
   const name = `tirion:${label}`;
   const run = tools.run ?? command;
   const save = async () => checkpoint(tree(ledger, job), job, run);

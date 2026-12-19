@@ -1,8 +1,11 @@
 # Saturday build
 
-- M7: direct headless Tirion, source-only diff validation, pre-repair checkpoint and bounded crash recovery. Verified with fakes only. Next: Reader and Clerk.
+- M7: direct headless Tirion, source-only diff validation, pre-repair checkpoint and bounded crash recovery. Verified with fakes only.
+- M8: Anthropic via Omega for Reader and Clerk, validated JSON, durable model results, daily budget and rule-only verdicts. 32 offline tests passed. Next: fork PRs.
 
 ## Needs a Terminal check
+
+- `npm run smoke:omega` — verify configured Anthropic access and paid usage reporting.
 
 - `npm run smoke:tirion` — isolated smoke. For the normal login, run `npm start -- --repo fixtures/sample-app` in a fresh checkout with dependencies installed. Verify an actual source diff and a passing retest, not just a successful exit.
 
