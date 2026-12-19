@@ -1,0 +1,41 @@
+{
+  "name": "milkrun",
+  "version": "1.0.0",
+  "description": "Resumable overnight dependency checks",
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node src/main.ts",
+    "smoke:omega": "node src/smoke/omega.ts",
+    "smoke:tirion": "node src/smoke/tirion.ts",
+    "test": "vitest run --dir tests",
+    "lint": "eslint src tests milkrun.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhruv-agarwal-cse/milkrun.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/dhruv-agarwal-cse/milkrun/issues"
+  },
+  "homepage": "https://github.com/dhruv-agarwal-cse/milkrun#readme",
+  "dependencies": {
+    "@future-agi/omega-core": "1.5.x"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "typescript": "5.9",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^4.1.12"
+  }
+}

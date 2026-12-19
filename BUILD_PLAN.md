@@ -10,7 +10,8 @@ The developer is **asleep**. Nobody will answer questions tonight. Work through 
    READMEs, `.d.ts` types and docs inside `node_modules/@future-agi/`. For Tirion run `tirion --help` to confirm flags.
    Do not invent functions or flags.
 3. **Stay inside this folder.** Do not touch `~/.ssh`, global config, or any other repo. Never print, log or commit
-   the contents of `.env`. Before every commit run `git status` and confirm `.env` is not staged.
+   the contents of `.env`. Never run any command that mentions `.env` — `.gitignore` already excludes it.
+   Before every commit run `git status` and check the staged paths. Never chain more than three commands with `&&`.
 4. **After each milestone:** `npm run typecheck`, `npm run lint` and `npm test` must pass → commit with a
    conventional message (`feat:`, `fix:`, `test:`, `chore:`) → `git push`.
 5. **Blocked after 3 honest attempts?** Write it to `BLOCKERS.md` (what you tried, the exact error), put the part behind
