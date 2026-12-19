@@ -45,6 +45,12 @@ export class Ledger {
         id INTEGER PRIMARY KEY, repo TEXT NOT NULL, dep TEXT NOT NULL,
         "from" TEXT NOT NULL, "to" TEXT NOT NULL, risk INTEGER NOT NULL,
         state TEXT NOT NULL DEFAULT 'queued', verdict TEXT, UNIQUE(repo,dep,"from","to"));
+      CREATE TABLE IF NOT EXISTS shifts (
+        id TEXT PRIMARY KEY, started INTEGER NOT NULL, ends INTEGER NOT NULL, targets TEXT NOT NULL,
+        wake INTEGER, closed INTEGER);
+      CREATE UNIQUE INDEX IF NOT EXISTS one_open_shift ON shifts((1)) WHERE closed IS NULL;
+      CREATE TABLE IF NOT EXISTS shift_jobs (
+        shift TEXT REFERENCES shifts(id), job INTEGER REFERENCES jobs(id), PRIMARY KEY(shift,job));
       CREATE TABLE IF NOT EXISTS steps (
         attempt_id INTEGER PRIMARY KEY, job INTEGER REFERENCES jobs(id), step TEXT NOT NULL,
         state TEXT NOT NULL CHECK(state IN ('started','done','failed')), result TEXT,
