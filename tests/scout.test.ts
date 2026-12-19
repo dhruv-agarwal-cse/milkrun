@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { log } from '../src/ledger/log.ts';
 import { parseBot } from '../src/tools/bots.ts';
 import type { Command } from '../src/tools/command.ts';
 import { scout } from '../src/roles/scout.ts';
@@ -77,6 +78,18 @@ test('unavailable bot discovery keeps npm jobs without inventing PR evidence', (
   const run: Command = (_, program) => program === 'gh' ? { ok: false, output: 'offline' } :
     { ok: false, code: 1, output: JSON.stringify({ nanoid: { current: '5.1.16', latest: '6.0.2' } }) };
   expect(scout(ledger, repo, run, 'org/sample')).toMatchObject([{ dep: 'nanoid', source: null }]);
+});
+
+test('missing and non-stable versions are logged per package without losing valid jobs', () => {
+  const { ledger, repo } = crew();
+  const output = JSON.stringify({
+    picocolors: { latest: '1.1.1' }, nanoid: { current: '5.0.0', latest: '6.0.0-rc.1' },
+    typescript: null, 'date-fns': { current: '2.30.0', latest: '4.4.0' },
+  });
+  expect(scout(ledger, repo, () => ({ ok: false, code: 1, output }))).toMatchObject([{ dep: 'date-fns' }]);
+  for (const dep of ['picocolors', 'nanoid', 'typescript']) {
+    expect(log).toHaveBeenCalledWith('Scout', 0, 'outdated', 'skipped', expect.stringContaining(`${dep} has a missing or non-stable`));
+  }
 });
 
 test('npm errors cannot pass as empty scans', () => {
