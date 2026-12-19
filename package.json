@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node src/main.ts",
+    "report": "node src/report/latest.ts",
     "smoke:omega": "node src/smoke/omega.ts",
     "smoke:tirion": "node src/smoke/tirion.ts",
     "test": "vitest run --dir tests",
