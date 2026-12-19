@@ -81,6 +81,10 @@ Look for `RESUMED job …` and confirm that completed attempts remain unchanged.
 - Omega calls use the remaining nightly USD budget (default $5), with explicit Sonnet 4.6 pricing. Update the price table before changing models. Tirion uses its own request and timeout limits; its reported spend is counted but cannot be hard-capped mid-call by Omega. On exhaustion, finish the active job and report, leaving other jobs queued.
 - Inspect `runs/run-<UTC-date>.jsonl` and `.md` for role, step, event and cost. Reports are `reports/<UTC-date>.md` and `.html`. Read [PROGRESS.md](PROGRESS.md) for outstanding Terminal checks.
 
+## Rehearsals
+
+The December 18 and 19, 2026 [run logs](runs/rehearsals/) and [Morning Reports](reports/rehearsals/) are **rehearsals, not the official run**. They record fixture checks and are kept separate from new run output.
+
 ## Sample Morning Report
 
 Illustrative excerpt, not a live fork result:

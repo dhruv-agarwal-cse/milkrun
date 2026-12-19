@@ -49,4 +49,4 @@ Run these in an ordinary Terminal, not inside another Tirion session. Use a fres
 
 ## Previous build history
 
-M0–M5 delivered the scaffold, ledger, dual timelines, durable Omega runs and sample project. The first crash test passed five consecutive runs. The 2026-12-18 [Markdown](reports/2026-12-18.md) and [HTML](reports/2026-12-18.html) reports record three HOLDs and an earlier offline migration; they are historical, not proof of the new live path. M11 replaces the deferred M6 README.
+M0–M5 delivered the scaffold, ledger, dual timelines, durable Omega runs and sample project. The first crash test passed five consecutive runs. The 2026-12-18 [Markdown](reports/rehearsals/2026-12-18.md) and [HTML](reports/rehearsals/2026-12-18.html) reports record three HOLDs and an earlier offline migration; they are historical, not proof of the new live path. M11 replaces the deferred M6 README.
