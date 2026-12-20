@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ShiftEnded } from '../ledger/shift.ts';
 import type { Agents } from '../agents.ts';
 import type { Job, Ledger } from '../ledger/store.ts';
 import { command, type Command } from '../tools/command.ts';
@@ -95,5 +96,8 @@ export async function readUpdate(ledger: Ledger, job: Job, ai: Agents, run: Comm
     const reading = parseReading(text);
     if (!changes || !sites) return { ...reading, affectsUs: true, notes: `Incomplete evidence. ${reading.notes}` };
     return reading;
-  } catch { return unknown; }
+  } catch (error) {
+    if (error instanceof ShiftEnded) throw error;
+    return unknown;
+  }
 }

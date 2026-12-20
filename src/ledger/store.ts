@@ -8,6 +8,25 @@ export interface Job extends Update {
   verdict: 'HOLD' | 'SHIP' | 'SKIP' | null;
 }
 
+function priority(job: Job) {
+  if (job.source) return job.security ? 0 : 1;
+  return 1 + job.risk;
+}
+
+// Take one job per repository per pass within each priority tier.
+export function queue(groups: Job[][]) {
+  const ranked = groups.flatMap(jobs => {
+    const counts = new Map<number, number>();
+    return jobs.filter(job => job.state !== 'reported').map(job => {
+      const tier = job.state === 'queued' ? priority(job) : -1;
+      const turn = counts.get(tier) ?? 0;
+      counts.set(tier, turn + 1);
+      return { job, tier, turn };
+    });
+  });
+  return ranked.sort((a, b) => a.tier - b.tier || a.turn - b.turn).map(item => item.job);
+}
+
 export class Ledger {
   readonly db: DatabaseSync;
 
@@ -26,6 +45,12 @@ export class Ledger {
         id INTEGER PRIMARY KEY, repo TEXT NOT NULL, dep TEXT NOT NULL,
         "from" TEXT NOT NULL, "to" TEXT NOT NULL, risk INTEGER NOT NULL,
         state TEXT NOT NULL DEFAULT 'queued', verdict TEXT, UNIQUE(repo,dep,"from","to"));
+      CREATE TABLE IF NOT EXISTS shifts (
+        id TEXT PRIMARY KEY, started INTEGER NOT NULL, ends INTEGER NOT NULL, targets TEXT NOT NULL,
+        wake INTEGER, closed INTEGER);
+      CREATE UNIQUE INDEX IF NOT EXISTS one_open_shift ON shifts((1)) WHERE closed IS NULL;
+      CREATE TABLE IF NOT EXISTS shift_jobs (
+        shift TEXT REFERENCES shifts(id), job INTEGER REFERENCES jobs(id), PRIMARY KEY(shift,job));
       CREATE TABLE IF NOT EXISTS steps (
         attempt_id INTEGER PRIMARY KEY, job INTEGER REFERENCES jobs(id), step TEXT NOT NULL,
         state TEXT NOT NULL CHECK(state IN ('started','done','failed')), result TEXT,
@@ -44,7 +69,8 @@ export class Ledger {
   }
 
   jobs(repo: string): Job[] {
-    return this.db.prepare('SELECT * FROM jobs WHERE repo=? ORDER BY (risk=3) DESC,security DESC,risk DESC,id').all(repo) as unknown as Job[];
+    const jobs = this.db.prepare('SELECT * FROM jobs WHERE repo=? ORDER BY id').all(repo) as unknown as Job[];
+    return jobs.sort((a, b) => priority(a) - priority(b));
   }
 
   attempt(job: number, step: string) {
@@ -66,13 +92,28 @@ export class Ledger {
     this.db.prepare("UPDATE steps SET state='failed', finished=CURRENT_TIMESTAMP WHERE attempt_id=? AND state='started'").run(id);
   }
 
+  refreshVerdict(job: number, inspection: unknown, report: { verdict: string; reason: string }) {
+    this.transaction(() => {
+      const replace = this.db.prepare("UPDATE steps SET result=? WHERE job=? AND step=? AND state='done'");
+      replace.run(JSON.stringify(inspection), job, 'inspect');
+      replace.run(JSON.stringify(report), job, 'report');
+      this.db.prepare('UPDATE jobs SET verdict=? WHERE id=?').run(report.verdict, job);
+    });
+  }
+
   finish(id: number, result: unknown, state?: string) {
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    this.transaction(() => {
       this.db.prepare("UPDATE steps SET state='done',result=?,finished=CURRENT_TIMESTAMP WHERE attempt_id=?")
         .run(JSON.stringify(result), id);
       if (state) this.db.prepare(`UPDATE jobs SET state=?, verdict=json_extract(s.result,'$.verdict')
         FROM steps s WHERE jobs.id=s.job AND s.attempt_id=?`).run(state, id);
+    });
+  }
+
+  private transaction(write: () => void) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      write();
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');

@@ -4,8 +4,9 @@ export interface Gate {
   status: 'passed' | 'failed' | 'unchecked';
   issues: string[];
   detail: string;
+  pending?: boolean;
 }
-export interface Scan { dir: string; branch: string; round: number; pull?: Pull; deadline?: number }
+export interface Scan { dir: string; branch: string; round: number; pull?: Pull; deadline?: number; singlePoll?: boolean }
 export interface Sonar { check(scan: Scan): Promise<Gate> }
 
 export const unchecked = (reason: string): Gate => ({
@@ -41,7 +42,7 @@ export function cloudSonar(project: string, token: string): Sonar {
     }
   }
 
-  async function check({ branch, pull, deadline = Date.now() + scanTimeout }: Scan): Promise<Gate> {
+  async function check({ branch, pull, singlePoll, deadline = Date.now() + scanTimeout }: Scan): Promise<Gate> {
     if (!pull || !token || !project) return unchecked('missing PR, token or project');
     const pullRequest = String(pull.number);
     while (Date.now() < deadline) {
@@ -50,16 +51,17 @@ export function cloudSonar(project: string, token: string): Sonar {
       if (current?.branch === branch && current.commit?.sha === pull.revision && (!current.url || current.url === pull.url)) {
         const gate = await api('qualitygates/project_status', { projectKey: project, pullRequest }, deadline);
         const status = gate?.projectStatus?.status;
-        if (status && status !== 'NONE') {
+        if (status === 'OK' || status === 'ERROR') {
           const found = await issues(pullRequest, deadline);
           if (found) return { status: status === 'OK' ? 'passed' : 'failed', issues: found,
             detail: `Sonar ${status}, PR #${pullRequest} at ${pull.revision}` };
         }
       }
+      if (singlePoll) break;
       const delay = Math.max(0, Math.min(15000, deadline - Date.now()));
       await new Promise(resolve => setTimeout(resolve, delay));
     }
-    return unchecked('PR analysis timed out after 20 minutes');
+    return { ...unchecked('PR analysis still pending (up to 20 minutes per initial check)'), pending: true };
   }
   return { check };
 }

@@ -1,3 +1,4 @@
+import { shiftDeadline } from '../ledger/shift.ts';
 import type { Job, Ledger } from '../ledger/store.ts';
 import { command, type Command } from '../tools/command.ts';
 import type { Pull } from '../tools/fork.ts';
@@ -45,7 +46,7 @@ export async function inspect(ledger: Ledger, job: Job, sonar: Sonar, tools: Too
     const deadline = await once(ledger, job, { role: 'Inspector', name: `deadline:${rounds}`, run: async () => Date.now() + scanTimeout });
     const scan = async () => {
       try {
-        return await sonar.check({ dir, branch: branch(job), round: rounds, pull, deadline });
+        return await sonar.check({ dir, branch: branch(job), round: rounds, pull, deadline: Math.min(deadline, shiftDeadline()) });
       } catch {
         return unchecked('Sonar task or API failure');
       }

@@ -1,5 +1,5 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
-import { entries } from '../ledger/log.ts';
+import { entries, period } from '../ledger/log.ts';
 import type { Job, Ledger } from '../ledger/store.ts';
 import { parseProse, type Prose, type Verdict } from '../roles/clerk.ts';
 import type { Agents } from '../agents.ts';
@@ -41,13 +41,14 @@ export interface Report {
 }
 
 export function render(ledger: Ledger, jobs: Job[], date: string, prose: Prose = {}, stopped = false, stats = summary(entries(date))) {
-  const merge: string[] = [], review: string[] = [], failures: string[] = [];
+  const merge: string[] = [], review: string[] = [], failures: string[] = [], unfinished: string[] = [];
   for (const job of jobs) {
     const verdict = ledger.result<Verdict>(job.id, 'report');
     const inspection = ledger.result<Inspection>(job.id, 'inspect');
     const name = `${job.dep} ${job.from} → ${job.to} (${clean(job.repo.split('/').at(-1) ?? '')})`;
     if (!verdict || !inspection) {
-      failures.push(`Job ${job.id}: ${name} incomplete`);
+      const untouched = job.state === 'queued' && !ledger.attempt(job.id, 'read');
+      unfinished.push(`Job ${job.id}: ${name} — ${untouched ? 'not reached this shift' : `incomplete (last state: ${job.state})`}`);
       continue;
     }
     const { gate, passes, fit } = inspection;
@@ -68,12 +69,13 @@ export function render(ledger: Ledger, jobs: Job[], date: string, prose: Prose =
     `## ${title}\n\n${intro && rows.length ? clean(intro) + '\n\n' : ''}${rows.length ? rows.map(row => `- ${row}`).join('\n') : 'None.'}`;
   const plan = review.length ? 'Resolve the listed blockers before retrying held upgrades.' : 'Check for new releases.';
   return [`# Milkrun Morning Report — ${date}`, section('Ready to merge', merge, prose.merge), section('Needs review', review, prose.review),
+    ...(unfinished.length ? [section('Not reached or incomplete this shift', unfinished)] : []),
     section('What went wrong', failures, prose.failures), section('Time and cost by role', stats.costs, prose.cost),
     section('Tonight’s plan', [clean(prose.tonight || plan)])].join('\n\n') + '\n';
 }
 
 export async function writeReport(ledger: Ledger, jobs: Job[], ai: Agents) {
-  const date = new Date().toISOString().slice(0, 10);
+  const date = period();
   const completed = jobs.filter(job => job.state === 'reported');
   const last = completed.at(-1);
   const key = `${date}:${completed.map(job => job.id).join('-')}`;
@@ -86,7 +88,7 @@ export async function writeReport(ledger: Ledger, jobs: Job[], ai: Agents) {
 }
 
 export function publish(ledger: Ledger, jobs: Job[], { date, prose, stopped, stats }: Report) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Invalid report date');
+  if (!/^(?:\d{4}-\d{2}-\d{2}|shift-[a-f0-9-]+)$/.test(date)) throw new Error('Invalid report key');
   const md = render(ledger, jobs, date, prose, stopped, stats);
   const body = md.trim().split('\n\n').map(block => {
     const text = block.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

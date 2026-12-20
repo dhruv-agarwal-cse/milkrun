@@ -31,6 +31,17 @@ test('missing analysis times out in 20 minutes, never passes', async () => {
   expect(await result).toMatchObject({ status: 'unchecked', detail: expect.stringContaining('20 minutes') });
 });
 
+test('an idle recheck polls just once and cannot use another revision', async () => {
+  const request = vi.fn().mockResolvedValueOnce(list('old')).mockResolvedValueOnce(list('abc'))
+    .mockResolvedValueOnce(Response.json({ projectStatus: { status: 'NONE' } }));
+  vi.stubGlobal('fetch', request);
+  const sonar = cloudSonar('project', 'fake');
+  for (const calls of [1, 3]) {
+    expect(await sonar.check({ ...scan, singlePoll: true })).toMatchObject({ status: 'unchecked', pending: true });
+    expect(request).toHaveBeenCalledTimes(calls);
+  }
+});
+
 test('missing pull request cannot pass', async () => {
   const result = await cloudSonar('project', 'fake').check({ ...scan, pull: undefined });
   expect(result.status).toBe('unchecked');

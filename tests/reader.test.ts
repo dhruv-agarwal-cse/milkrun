@@ -59,6 +59,7 @@ test.each(['text', 'null', '{}', JSON.stringify({ ...reading, affectsUs: 'false'
 
 test('paid replies persist across restart in the same durable job; budget stops the next job', async () => {
   const { ledger, repo, job } = setup();
+  ledger.enqueue({ ...job, source: 'pr', security: 1 });
   ledger.enqueue({ repo, dep: 'picocolors', from: '1.1.0', to: '1.1.1', risk: 1 });
   let budget = 0.1;
   const invoke = vi.fn(async () => {
