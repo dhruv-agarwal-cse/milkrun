@@ -13,6 +13,6 @@ export default {
     sonarProject: `dhruv-agarwal-cse_${name}`,
   })),
   model: 'claude-sonnet-4-6',
-  nightlyUsd: 5,
+  nightlyUsd: 25,
   maxTirionCalls: 2,
 };

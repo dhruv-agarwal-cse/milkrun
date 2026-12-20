@@ -85,7 +85,8 @@ Look for `RESUMED job …` and confirm that completed attempts remain unchanged.
 
 - Only configure trusted npm projects. Their build and test scripts execute locally. Reader sends selected source lines and release notes to the configured model; Tirion receives the failing output. Fork pushes and PR comments are visible to anyone with fork access.
 - No upstream writes, default-branch pushes, force-pushes or merges. Missing or stale Sonar evidence cannot pass. A missing token does **not** disable draft publication on a configured fork.
-- Omega calls use the remaining shift budget (default $5, shared across all targets and restarts, including across UTC midnight), with explicit Sonnet 4.6 pricing. Update the price table before changing models. Tirion uses its own request and timeout limits; its reported spend is counted but cannot be hard-capped mid-call by Omega. On exhaustion, finish the active job and report, leaving other jobs queued.
+- The **$25 shift cap** counts actual Anthropic API spend plus Tirion’s estimated cost. Under the ChatGPT plan, Tirion’s estimates count toward the cap but are not billed. All targets and restarts share the same budget, even across UTC midnight. If the budget runs out, Milkrun ends the shift early after finishing the active job and writing the Morning Report. Remaining jobs stay queued.
+- Omega limits model calls to the remaining budget using Sonnet 4.6 pricing. Update the price table before changing models. Tirion has its own request and timeout limits; Omega cannot stop a Tirion call mid-run.
 - Inspect `runs/shift-<shift id>.jsonl` and `.md` for role, step, event and cost. Reports are `reports/shift-<shift id>.md` and `.html`. Read [PROGRESS.md](PROGRESS.md) for outstanding Terminal checks.
 
 ## Re-render the latest Morning Report
