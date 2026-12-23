@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { fit, refit } from '../src/roles/fitter.ts';
 import { editable, headless } from '../src/tools/tirion.ts';
 import { command, type Command } from '../src/tools/command.ts';
-import { branch, tree } from '../src/tools/worktree.ts';
+import { branch, checkpoint, tree } from '../src/tools/worktree.ts';
 import { crew } from './crew.ts';
 import { inspect } from '../src/roles/inspector.ts';
 import { fakeSonar } from '../src/tools/sonar.ts';
@@ -80,6 +80,40 @@ test.each([1, 2])('interruption resets only the job tree and respects a limit of
   expect(existsSync(`${dir}/stray`)).toBe(false);
   expect(readFileSync(`${dir}/src/ticket.ts`, 'utf8')).not.toContain('broken');
   expect(ledger.db.prepare("SELECT * FROM steps WHERE step='tirion:migration'").all()).toHaveLength(limit);
+});
+
+test('worktree checkpoints ignore OS metadata and keep existing local exclusions on replay', async () => {
+  const { ledger, job } = setup();
+  const exclude = `${job.repo}/.git/info/exclude`;
+  writeFileSync(exclude, 'local-only\r\nThumbs.db');
+  const run: Command = (cwd, program, args) => program === 'git' ? command(cwd, program, args) : { ok: true, output: '' };
+  for (let i = 0; i < 2; i++) expect(await fit(ledger, job, { run })).toMatchObject({ ok: true });
+  const dir = tree(ledger, job);
+  for (const name of ['.DS_Store', 'src/.DS_Store', 'src/._ticket.ts', 'Thumbs.db']) writeFileSync(`${dir}/${name}`, 'junk');
+  appendFileSync(`${dir}/package.json`, '\n');
+  expect(checkpoint(dir, job, run)).toMatchObject({ ok: true });
+  expect(command(dir, 'git', ['diff', '--name-only', 'HEAD^', 'HEAD']).output).toBe('package.json\n');
+  expect(readFileSync(exclude, 'utf8').trim().split(/\r?\n/).sort()).toEqual(['.DS_Store', '._*', 'Thumbs.db', 'local-only']);
+  writeFileSync(`${dir}/.DS_Store.bak`, 'unexpected');
+  expect(checkpoint(dir, job, run).ok).toBe(false);
+});
+
+test('audit skips OS metadata even when listed, but still requires a source edit and rejects other files', async () => {
+  const { ledger, job } = setup();
+  const dir = tree(ledger, job);
+  let extra = '.DS_Store\0src/._ticket.ts\0src/Thumbs.db\0';
+  const run: Command = (cwd, program, args) => {
+    if (program === 'tirion') return { ok: true, output: '{}' };
+    if (args.includes('--others')) return { ok: true, output: extra };
+    return program === 'git' ? command(cwd, program, args) : { ok: true, output: '' };
+  };
+  await fit(ledger, job, { run });
+  const repair = headless(run);
+  expect(repair(dir, job, 'broken')).toMatchObject({ ok: false, rejected: [] });
+  appendFileSync(`${dir}/src/ticket.ts`, '\n');
+  expect(repair(dir, job, 'broken')).toMatchObject({ ok: true, rejected: [] });
+  extra += 'src/Thumbs.db.bak\0';
+  expect(repair(dir, job, 'broken')).toMatchObject({ ok: false, rejected: ['src/Thumbs.db.bak'] });
 });
 
 test.each([['dist'], ['lib'], ['dist', 'lib']])('restores generated output in %s before each checkpoint', async (...dirs) => {

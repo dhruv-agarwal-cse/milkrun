@@ -1,8 +1,28 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import type { Job, Ledger } from '../ledger/store.ts';
 import { once } from '../roles/foreman.ts';
 import type { Command, Outcome } from './command.ts';
+
+const metadataNames = ['.DS_Store', 'Thumbs.db'];
+
+export function isMetadata(path: string) {
+  const name = basename(path);
+  return metadataNames.includes(name) || name.startsWith('._');
+}
+
+function excludeMetadata(repo: string) {
+  // Linked worktrees share the target clone's local excludes, not its tracked .gitignore.
+  const info = join(repo, '.git', 'info');
+  if (!existsSync(info)) mkdirSync(info);
+  const exclude = join(info, 'exclude');
+  const existing = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+  const lines = new Set(existing.split(/\r?\n/));
+  const missing = [...metadataNames, '._*'].filter(pattern => !lines.has(pattern));
+  if (!missing.length) return;
+  const separator = existing && !existing.endsWith('\n') ? '\n' : '';
+  appendFileSync(exclude, `${separator}${missing.join('\n')}\n`);
+}
 
 export function branch(job: Job) {
   return `milkrun/${job.dep}-${job.from}-to-${job.to}`;
@@ -67,6 +87,8 @@ function installed(dir: string, job: Job) {
 }
 
 export async function prepare(ledger: Ledger, job: Job, run: Command): Promise<Outcome> {
+  try { excludeMetadata(job.repo); }
+  catch { return { ok: false, output: 'Cannot update target Git metadata exclusions' }; }
   const dir = tree(ledger, job);
   const name = branch(job);
   const worktree = await once(ledger, job, {

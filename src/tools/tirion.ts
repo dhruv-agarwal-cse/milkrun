@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Job } from '../ledger/store.ts';
 import { command, type Command } from './command.ts';
-import { branch } from './worktree.ts';
+import { branch, isMetadata } from './worktree.ts';
 
 export interface RepairResult { ok: boolean; reason: string; result?: unknown; cost?: number; stat?: string; rejected?: string[] }
 export type Repair = (dir: string, job: Job, failure: string, reader?: string) => RepairResult;
@@ -14,7 +14,7 @@ function notes(dir: string, job: Job) {
 }
 
 export function editable(path: string) {
-  if (!path.startsWith('src/')) return false;
+  if (!path.startsWith('src/') || isMetadata(path)) return false;
   const test = /(?:^|[./_-])(?:tests?|specs?|snapshots?)(?:[./_-]|$)/i;
   const snapshot = /\.snap$/i;
   const lock = /(?:lock(?:\.json|\.ya?ml)?|shrinkwrap\.json)$/i;
@@ -28,9 +28,10 @@ function audit(run: Command, dir: string, job: Job, head: string, files: string[
   const staged = git('diff', '--cached', '--name-only', '-z', '--no-renames', head);
   const extra = git('ls-files', '--others', '--exclude-standard', '-z');
   const paths = new Set([changed, staged, extra].flatMap(r => r.output.split('\0').filter(Boolean)));
-  const rejected = [...paths].filter(path => !files.includes(path));
+  const rejected = [...paths].filter(path => !isMetadata(path) && !files.includes(path));
+  const editedSource = changed.output.split('\0').some(path => files.includes(path));
   const same = git('rev-parse', 'HEAD').output.trim() === head && git('branch', '--show-current').output.trim() === branch(job);
-  const ok = same && [stat, changed, staged, extra].every(result => result.ok) && changed.output.length > 0 && !rejected.length;
+  const ok = same && [stat, changed, staged, extra].every(result => result.ok) && editedSource && !rejected.length;
   return { stat: stat.output, rejected, ok };
 }
 
