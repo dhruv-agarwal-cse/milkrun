@@ -1,112 +1,159 @@
 # Milkrun
 
-Dependency bots are good at opening pull requests. They leave reviewers to decide whether a green build is enough, whether a breaking change reaches their code, and which failed upgrades deserve attention. Milkrun tests the upgrade in a separate Git worktree and puts those decisions, with evidence, in one Morning Report.
+**An overnight crew of AI agents that turns a pile of dependency updates into verdicts you can trust by morning.**
 
-**Nothing is merged.** Real targets produce draft analysis PRs on the developer’s forks, never on the upstream projects. The bundled fixture cannot publish or SHIP.
+A *milk run* is a routine delivery round that happens while everyone is asleep. Milkrun does the same for package updates: you start a shift before bed, and by morning every pending update in your repos has a verdict (**SHIP**, **HOLD** or **SKIP**), a draft pull request with the evidence, and a line in a Morning Report.
 
-## Setup
+Built for the WeMakeDevs **Night Shift** hackathon with **Tirion**, **Omega** and **SonarQube Cloud**.
 
-Use Node.js 22.18 or newer, npm, Git, tar, GitHub CLI (`gh`) and a signed-in Tirion CLI. Start in this checkout in a normal Terminal, not inside a Tirion session.
+## Results from the official shifts
 
-```sh
-npm ci
-gh auth status
-npm run typecheck
-npm run lint
-npm test
+Targets: forks of GitHub's own `actions/checkout`, `actions/cache` and `actions/setup-node`.
+
+| | Shift 1 (overnight, 22–23 Dec) | Shift 2 (23 Dec, after fixes) |
+|---|---|---|
+| Window (IST) | 00:00 → 06:30, continuous, untouched | 11:54 → 19:28 (all verdicts by 13:03; Mac asleep 16:05–19:28) |
+| Updates found | 53 (9 from Dependabot PRs) | 53 (9 from Dependabot PRs) |
+| Verdicts | 0 SHIP · 49 HOLD · 4 SKIP | **29 SHIP · 20 HOLD · 4 SKIP** |
+| Draft PRs on the forks | 0 | **43, every one passed by SonarQube** |
+| Tirion repairs | 4 calls (3 rejected, see below) | 7 calls, 1 verified migration |
+| Spend | $0.44 Claude + $1.03 Tirion estimate (unbilled) | $0.45 Claude + $1.55 Tirion estimate (unbilled) |
+| Log · Morning Report | [run log](runs/shift-b11cba41-9a93-478a-baf0-4f79a6ffc7bf.md) · [report](reports/shift-b11cba41-9a93-478a-baf0-4f79a6ffc7bf.md) | [run log](runs/shift-d008d036-5858-4841-83b0-61cb1c3d351d.md) · [report](reports/shift-d008d036-5858-4841-83b0-61cb1c3d351d.md) |
+
+**Highlights from Shift 2**
+
+- Two of Dependabot's open PRs on `actions/setup-node` ([#1645](https://github.com/actions/setup-node/pull/1645), [#1644](https://github.com/actions/setup-node/pull/1644)) were verified safe to merge: 3/3 tests and a clean SonarQube gate ([fork PR #2](https://github.com/dhruv-agarwal-cse/setup-node/pull/2), [#3](https://github.com/dhruv-agarwal-cse/setup-node/pull/3)).
+- `js-yaml` 4.2.0 → 5.6.1 broke `actions/checkout`. Tirion migrated the source headless, Milkrun audited the diff and retested 3/3, and SonarQube passed it: **SHIP** ([fork PR #11](https://github.com/dhruv-agarwal-cse/checkout/pull/11)).
+- 20 majors are on HOLD with a one-line reason each. Examples: `@types/node` 26 breaks a *test* file's types, which Tirion is not allowed to edit; TypeScript 7 needs more than a `src/` change. Those are a human's call.
+
+---
+
+## The boring job
+
+Every JavaScript project depends on dozens of outside packages, and new versions land every day. Bots like Dependabot and Renovate open pull requests ("Bump undici from 6.27.0 to 6.29.0"), but somebody still has to:
+
+1. install the new version,
+2. build and run the tests,
+3. read the changelog for breaking changes,
+4. fix whatever broke,
+5. decide whether it is safe to merge.
+
+Nobody wants that job, so the PRs pile up. When we checked on 19 Dec 2026, GitHub's own `actions/checkout` had 12 open update PRs and `actions/cache` had 15.
+
+Milkrun does steps 1–5 overnight and leaves the human only the final click.
+
+## What a night looks like
+
+```
+npm start            # opens a 6.5-hour shift and goes to work
 ```
 
-The test suite uses local Git repositories, fake model calls and mocked network responses. It does not run live Tirion. To compile the ESM output, run `npm run build`.
+| Role | What it does | Powered by |
+|---|---|---|
+| **Foreman** | Opens the shift, orders the queue (security bot PRs first, then other bot PRs, then the rest, alternating between repos), re-checks for new work every 20 minutes when idle, and closes the shift at its end time | Omega durable runs |
+| **Scout** | Finds pending updates: `npm outdated --json` in each target, plus open Dependabot/Renovate PRs on the upstream repo (`gh pr list --author app/dependabot`, read-only) | npm, GitHub CLI |
+| **Reader** | Pulls the package's changelog for exactly the versions being skipped (`npm pack` + `tar`, or GitHub Releases), finds where our code imports it (`git grep`), and asks Claude whether the changes affect us | Claude Sonnet 4.6 via Omega's `AnthropicMessagesProvider` |
+| **Fitter** | Creates an isolated git worktree, installs the new version, runs the repo's own `build` and `test`. If they fail, it calls **Tirion headless** to migrate the source, audits the diff (only `src/` may change, never tests or lockfiles) and retests | Tirion (`tirion --prompt … --format result-json`) |
+| **Inspector** | Runs the tests three times (flaky detection), commits, pushes a `milkrun/<dep>-<from>-to-<to>` branch to **your fork**, opens a draft PR and reads SonarQube's quality gate and new issues for that PR. New issues go back to Tirion (up to 2 loops) | SonarQube Cloud Web API |
+| **Clerk** | Decides the verdict with fixed rules, posts it as a PR comment (idempotent), and writes the Morning Report | Rules + Claude for the prose |
 
-Provide `ANTHROPIC_API_KEY` and `SONAR_TOKEN` through the process environment or the ignored local settings file described by `.env.example`. Never commit credentials. The PR API uses project keys, not `SONAR_ORG`. GitHub operations use your existing CLI login and Git push credentials. The normal repair path uses your Tirion login, not the isolated smoke profile.
+### Verdict rules (deterministic, not AI)
 
-### Start a shift
+- **SKIP**: npm reports a peer-dependency conflict. Retry when the ecosystem catches up.
+- **HOLD** if any of these is true: build or tests still fail; fewer than 3/3 test passes (flaky); the SonarQube gate did not pass or could not be checked; SonarQube found new issues; a major upgrade whose compatibility was not verified.
+- **SHIP**: 3/3 test passes, SonarQube gate passed with no new issues.
 
-`npm start` runs **6.5 hours** by default. It targets `actions/checkout`, `actions/cache` and `actions/setup-node` using the `dhruv-agarwal-cse` forks configured in `milkrun.config.ts`. Prepare the clones below first. These are live runs: they can spend money, invoke Tirion and publish fork drafts.
+Claude writes the Morning Report's prose, but a filter rejects any sentence that mentions a verdict, "merge" or "approve". The model can explain; it cannot overrule the rules.
 
-```sh
-npm start
-```
+## How Tirion, Omega and SonarQube work together
 
-For a different duration, use `npm start -- --hours 7`. For a six-minute rehearsal on just checkout, use a fractional duration and the configured path:
-
-```sh
-npm start -- --hours 0.1 --repo ~/Developer/milkrun-targets/checkout
-```
-
-The first start saves the shift ID, selected targets and fixed end time in `.milkrun/ledger.db`. **After a crash or kill, run `npm start` again.** It resumes the open shift, including a single-target rehearsal, without extending it. A new `--hours` does not reset the clock; a conflicting `--repo` is rejected. If the deadline passed while stopped, the restart finishes the report instead of starting more work. Only a subsequent start after closure creates a new shift.
-
-### Try the fixture
-
-```sh
-npm start -- --hours 0.1 --repo fixtures/sample-app
-```
-
-This is a **live** run. It may spend money and invoke Tirion. Milkrun copies the fixture, installs dependencies and tries the available runtime and development upgrades. The date-fns upgrade exercises a real breaking import. Check the source diff and the retest evidence, not just the agent’s exit code. All fixture verdicts are HOLD or SKIP because there is no fork analysis. A previous completed run will not repeat identical jobs; use a fresh checkout for a new demonstration.
-
-### Configure a real target
-
-1. Use a fork owned by the authenticated GitHub account. Clone it under `~/Developer/milkrun-targets/`, with **origin pointing to that fork**. Start from a clean, current checkout, with a lockfile and working `npm run build` and `npm test` scripts. Run `npm ci` there first.
-2. Enable SonarQube Cloud pull-request analysis on the **fork** and grant your token access. Milkrun reads the analysis, it does not install a scanner or upload source itself. Ensure draft PRs and new pushes trigger analysis.
-3. For the supplied configuration, the clone directories are `checkout`, `cache` and `setup-node` under `~/Developer/milkrun-targets/`. Each Sonar project key is `dhruv-agarwal-cse_<directory>`. For your own forks, update the paths, fork owners and project keys in `milkrun.config.ts`. The fixture is opt-in and never joins a new unfiltered shift.
-
-## What happens overnight
-
-1. **Foreman** stores jobs and step attempts in `.milkrun/ledger.db` and uses durable Omega runs and a SQLite tool journal. The same job keeps its run ID on restart.
-2. **Scout** combines `npm outdated --json` for direct `dependencies` and `devDependencies` with open upstream Dependabot and Renovate PRs. It matches single-package version changes and preserves the upstream link. Foreman alternates repositories within each priority tier: security bot PRs, other bot PRs, then npm patches, minors and majors. Scout skips grouped, ambiguous and workflow-only PRs. A package with missing or non-stable version evidence is logged and skipped without discarding the rest of the scan.
-3. **Reader** reads the target package’s changelog or GitHub releases and searches tracked source for imports and calls. An Anthropic agent through Omega returns validated JSON describing impact, breaking changes and call sites. Missing evidence cannot clear a major.
-4. **Fitter** installs the exact update on `milkrun/<dep>-<from>-to-<to>` in a dedicated worktree. After builds and tests, Milkrun restores tracked `dist/` and `lib/` output so only package manifests, the lockfile and source edits can enter job commits. A failed build or test triggers headless Tirion with diagnostics and Reader notes. It must edit actual non-test source files. Milkrun records JSON and diff stats, checks scope and reruns build and tests. The default is two calls per job, including Sonar repairs and interrupted attempts.
-5. **Inspector** tests three times, checks the GitHub identity, parent, remote and default branch, and pushes only to the fork. It creates or reuses a draft PR and waits up to 20 minutes for a matching Sonar PR revision. Unresolved issues go back to Fitter for at most two rounds, within the same call limit.
-6. **Clerk** uses deterministic verdict rules, adds an idempotent evidence comment on the fork draft, and uses Omega for the report prose. A model cannot override a verdict. If prose is unavailable, the facts still render.
-
-When the queue empties, Foreman logs an idle check and waits 20 minutes or until the deadline, whichever comes first. Each wake before the deadline checks npm and upstream bot PRs again without duplicating jobs. Inspector rechecks pending draft gates against the tested revision, and Clerk posts a new comment only if the verdict changes. At the deadline no new job starts. The active job stops at its next saved step, and the Morning Report lists untouched and partially completed work separately from verdicts.
-
-**SHIP** needs a successful fit, 3/3 tests, a green gate and no unresolved new issues. A major also requires Reader’s no-impact finding or a verified migration. **HOLD** explains what needs a human. **SKIP** records a retry condition, such as peer compatibility. A linked upstream PR identifies the update tested; review any additional PR changes separately. There is no coverage rule or automatic merge.
+- **Tirion built Milkrun.** Every change landed through a Tirion session and a pull request (see the PR history). Tirion also fixed the SonarQube issues on PR #1 itself, by fetching them from the SonarQube API.
+- **Tirion is also a worker on the night shift.** The Fitter calls it headless whenever an upgrade breaks the build, with hard limits: 15-minute timeout, 12 model requests, `fail-on-ask` (nobody is awake to answer), no sub-agents, and a post-run audit of every changed file.
+- **Omega runs the crew.** Every step is dispatched through Omega's `runAgent` and recorded in a SQLite durable run store and task journal (`.milkrun/omega.db`). Model calls carry idempotency keys and a spend budget, so a restart never pays twice.
+- **SonarQube gates every change.** Each draft PR on the fork is analysed by SonarQube Cloud. The Inspector reads the gate and issues; new issues go back to Tirion, and nothing gets SHIP until SonarQube passes it. Milkrun's own `main` passes the event's quality gate.
 
 ## Pull the plug
 
-`npm test -- resume` runs repeatable SIGKILL tests in disposable directories. For a manual demonstration, start a fresh fixture job in Terminal:
+Every step runs through one function, `once()`, which writes *started* and *done* (with the result) to a ledger (`.milkrun/ledger.db`). Restart after a crash and Milkrun:
+
+- skips every step marked done and reuses its saved result;
+- **reconciles** a step that was started but not finished, by checking the real world first (is the package installed? the branch pushed? the PR open? the comment posted?) and only redoing work that did not happen;
+- keeps the same shift and the same end time.
+
+Try it on the built-in sample app (no forks needed):
 
 ```sh
-node src/main.ts --hours 0.1 --repo fixtures/sample-app &
-pid=$!
-```
-
-Wait until `runs/shift-<shift id>.md` shows a completed step followed by a running one, then stop **only that process** and resume:
-
-```sh
-kill -9 "$pid"
+npm start -- --hours 0.25 --repo fixtures/sample-app
+# in another terminal: tail -f runs/shift-*.md
+# when a Fitter step starts, close the first terminal, then:
 npm start
+# look for: RESUMED job … at step …; skipped … completed jobs
 ```
 
-Look for `RESUMED job …` and confirm that completed attempts remain unchanged. The Foreman checks real effects before retrying. Interrupted repairs restore the verified job worktree to its pre-repair checkpoint and count against the call limit. Do not edit generated worktrees, run concurrent crews against a ledger, or delete `.milkrun/` to resume.
+`npm test -- resume` also runs repeatable SIGKILL tests in disposable directories.
 
-## Safety and operating limits
+## Run it yourself
 
-- Only configure trusted npm projects. Their build and test scripts execute locally. Reader sends selected source lines and release notes to the configured model; Tirion receives the failing output. Fork pushes and PR comments are visible to anyone with fork access.
-- No upstream writes, default-branch pushes, force-pushes or merges. Missing or stale Sonar evidence cannot pass. A missing token does **not** disable draft publication on a configured fork.
-- The **$25 shift cap** counts actual Anthropic API spend plus Tirion’s estimated cost. Under the ChatGPT plan, Tirion’s estimates count toward the cap but are not billed. All targets and restarts share the same budget, even across UTC midnight. If the budget runs out, Milkrun ends the shift early after finishing the active job and writing the Morning Report. Remaining jobs stay queued.
-- Omega limits model calls to the remaining budget using Sonnet 4.6 pricing. Update the price table before changing models. Tirion has its own request and timeout limits; Omega cannot stop a Tirion call mid-run.
-- Inspect `runs/shift-<shift id>.jsonl` and `.md` for role, step, event and cost. Reports are `reports/shift-<shift id>.md` and `.html`. Read [PROGRESS.md](PROGRESS.md) for outstanding Terminal checks.
+**You need:** Node ≥ 22.18, the GitHub CLI logged in (`gh auth login`), an SSH key on GitHub, Tirion installed and signed in, an Anthropic API key, and a SonarQube Cloud token.
 
-## Re-render the latest Morning Report
+```sh
+git clone git@github.com:dhruv-agarwal-cse/milkrun.git && cd milkrun
+npm ci
+cp .env.example .env           # fill in ANTHROPIC_API_KEY and SONAR_TOKEN
+```
 
-Run `npm run report` in the Milkrun checkout. It opens `.milkrun/ledger.db` read-only and rewrites `reports/shift-<shift id>.md` and `.html` for the latest shift. A closed shift uses its saved jobs, accounting and Clerk prose; an open shift shows the evidence so far. It does not start jobs, call models, contact GitHub or require a target checkout. Older ledgers use the latest Clerk step or dated verdicts and available run logs. If no report exists, the command exits without starting a run.
+**Targets.** Fork the repos you want checked, clone the forks under `~/Developer/milkrun-targets/`, import the forks into SonarQube Cloud (automatic analysis), and list them in `milkrun.config.ts`:
 
-## Rehearsals
+```ts
+{ path: '~/Developer/milkrun-targets/checkout', fork: 'you/checkout',
+  upstream: 'actions/checkout', sonarProject: 'you_checkout' }
+```
 
-The December 18 and 19, 2026 [run logs](runs/rehearsals/) and [Morning Reports](reports/rehearsals/) are **rehearsals, not the official run**. They record fixture checks and are kept separate from new run output.
+**Commands.**
 
-## Sample Morning Report
+| Command | What it does |
+|---|---|
+| `npm start` | Opens (or resumes) a 6.5-hour shift over all targets |
+| `npm start -- --hours 7` | Different shift length (only for a new shift) |
+| `npm start -- --hours 0.3 --repo <path>` | Short rehearsal on one target |
+| `npm run report` | Re-renders the latest Morning Report from the ledger, without running jobs or calling models |
+| `npm test` / `npm run lint` / `npm run typecheck` | Checks |
 
-Illustrative excerpt, not a live fork result:
+## Safety
 
-> **Ready to merge** — None.
->
-> **Needs review** — HOLD: date-fns 2.30.0 → 4.4.0. Migration retested, 3/3 passed; quality gate not checked because the fixture has no fork.
->
-> **What went wrong** — The old default import broke. The new named import built successfully.
->
-> **Time and cost** — Reader: 2.4 s, $0.01. Fitter: 35 s, $0.08.
->
-> **Tonight** — Verify the upgrade on a configured fork before considering it for merge.
+- Writes only to **your forks**, only on `milkrun/*` branches. Never pushes the default branch, never force-pushes, never merges, never touches upstream (upstream is read-only: bot PR titles and release notes).
+- Before every push it verifies, through the GitHub API, that the repo is a fork owned by the logged-in account whose parent is the configured upstream.
+- Commits only `package.json`, `package-lock.json` and `src/**`; anything else stops the job.
+- Tirion may edit only `src/`. Tests and lockfiles are off limits, so it cannot "fix" a failure by weakening a test.
+- Changelogs, release notes and bot PR text are passed to models as data, never as instructions.
+- Spend cap per shift (`nightlyUsd`, default $25): real Anthropic spend plus Tirion's *unbilled* estimates, counted conservatively.
+
+## Evidence
+
+- **6+ hour unattended run:** [Shift 1 log](runs/shift-b11cba41-9a93-478a-baf0-4f79a6ffc7bf.md), 00:00–06:30 IST, continuous and untouched, with timestamps on every step and an idle check every 20 minutes.
+- **Shift 2 log:** [runs/shift-d008d036-….md](runs/shift-d008d036-5858-4841-83b0-61cb1c3d351d.md), the same crew after the two fixes below.
+- **Morning Reports:** [`reports/`](reports/) (Markdown and HTML for each shift; `npm run report` re-renders them from the ledger).
+- **Draft PRs with SonarQube results and Milkrun's verdict comments:** [checkout](https://github.com/dhruv-agarwal-cse/checkout/pulls) · [cache](https://github.com/dhruv-agarwal-cse/cache/pulls) · [setup-node](https://github.com/dhruv-agarwal-cse/setup-node/pulls)
+- **Rehearsals** (sample app, 18–19 Dec): [`runs/rehearsals/`](runs/rehearsals/). These are not official runs.
+
+## What went wrong (and what we changed)
+
+- **Shift 1 found every update but verified none.** macOS wrote `.DS_Store` files into each job's worktree. Milkrun commits only files it can account for, so it refused to commit, and 49 jobs ended HOLD before reaching a fork, even though most had passed 3/3 tests. Three Tirion repairs were rejected for the same reason. The safety check did its job but was too strict about OS junk. **Fix (PR #4):** OS metadata files go into the target repo's `.git/info/exclude`, and the audit skips them.
+- **The Reader's analysis was being thrown away.** Claude wrapped its JSON in code fences, parsing failed, and every job fell back to "compatibility not verified" (the conservative direction). **Fix (PR #4):** accept fenced JSON in the Reader and the Clerk.
+- **Shift 2 was interrupted by sleep.** The Mac slept from 16:05 to 19:28 IST. All 53 verdicts were already in by 13:03; on wake, Milkrun saw the shift had ended and closed it with the Morning Report, without redoing anything.
+- **Known limits:**
+  - Milkrun runs each repo's `build` and `test` scripts, not its linter, so an upgrade that only breaks linting is not caught.
+  - The same package can appear twice (Dependabot's target version and npm's latest).
+  - A pure version bump gives SonarQube little to analyse. SonarQube matters most when Tirion edits source.
+  - Majors whose usage the Reader cannot confirm (tooling packages are never imported from `src/`) stay HOLD unless a migration is verified.
+
+## Built with
+
+- **Tirion** (Sonar's coding agent, signed in with ChatGPT, GPT-6.3 Astra): main build tool for all code, and the Fitter's repair worker at night.
+- **Omega** (`@future-agi/omega-core`): agent runtime, durable runs, task journal, spend budgets.
+- **SonarQube Cloud**: quality gate on Milkrun's `main` and on every draft PR Milkrun opens.
+- **Claude (Anthropic)**: Sonnet 4.6 as the Reader and Clerk model at runtime. Claude was also used for planning and research during the hackathon. Code was written with Tirion.
+
+## License
+
+[MIT](LICENSE)
