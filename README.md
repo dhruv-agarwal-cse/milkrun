@@ -134,6 +134,9 @@ cp .env.example .env           # fill in ANTHROPIC_API_KEY and SONAR_TOKEN
 - **Shift 2 log:** [runs/shift-d008d036-….md](runs/shift-d008d036-5858-4841-83b0-61cb1c3d351d.md), the same crew after the two fixes below.
 - **Morning Reports:** [`reports/`](reports/) (Markdown and HTML for each shift; `npm run report` re-renders them from the ledger).
 - **Draft PRs with SonarQube results and Milkrun's verdict comments:** [checkout](https://github.com/dhruv-agarwal-cse/checkout/pulls) · [cache](https://github.com/dhruv-agarwal-cse/cache/pulls) · [setup-node](https://github.com/dhruv-agarwal-cse/setup-node/pulls)
+- **Pull-the-plug test (24 Dec, 01:39 IST):** [log](runs/pull-the-plug/shift-023499a1-cbec-43e9-ae03-e41514f66315.md) and [commands](runs/pull-the-plug/commands.txt). This is a real run on the sample app in a Linux sandbox, with Claude and Tirion not connected. The process was killed with `kill -9` mid-install and restarted with `npm start`:
+  - the log shows `RESUMED job 1 at step fit; skipped 1 completed jobs`, then `install reconciled`;
+  - the finished job was not redone, and job 1's Reader result was reused.
 - **Rehearsals** (sample app, 18–19 Dec): [`runs/rehearsals/`](runs/rehearsals/). These are not official runs.
 
 ## What went wrong (and what we changed)
