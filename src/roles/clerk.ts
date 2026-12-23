@@ -1,6 +1,7 @@
 import type { Job } from '../ledger/store.ts';
 import type { Reading } from './reader.ts';
 import type { Inspection } from './inspector.ts';
+import { parseModelJson } from './model-json.ts';
 
 export interface Verdict { verdict: NonNullable<Job['verdict']>; reason: string }
 
@@ -21,7 +22,7 @@ export type Prose = Partial<Record<typeof sections[number], string>>;
 
 export function parseProse(raw: string): Prose {
   try {
-    const data = JSON.parse(raw);
+    const data = parseModelJson(raw);
     const result: Prose = {};
     for (const key of sections) {
       const line = data[key];
