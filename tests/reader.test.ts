@@ -52,6 +52,13 @@ test.each([true, false])('Reader bounds versions and supplies usage; packaged=%s
   expect(JSON.stringify(ask.mock.calls)).not.toMatch(/\b(?:future|old)\b/);
 });
 
+test('Reader accepts one fenced JSON response and still validates the evidence', () => {
+  const fenced = (value: unknown) => ['  ```json', JSON.stringify(value, null, 2), '```  '].join('\r\n');
+  expect(parseReading(fenced(reading))).toEqual(reading);
+  expect(() => parseReading(fenced({ ...reading, affectsUs: 'false' }))).toThrow('Invalid Reader response');
+  expect(() => parseReading(fenced(reading) + '\n' + fenced(reading))).toThrow();
+});
+
 test.each(['text', 'null', '{}', JSON.stringify({ ...reading, affectsUs: 'false' }),
   JSON.stringify({ ...reading, callSites: [3] })])('rejects invalid evidence %s', raw => {
   expect(() => parseReading(raw)).toThrow();

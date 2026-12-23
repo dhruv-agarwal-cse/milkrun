@@ -23,6 +23,16 @@ test('a major needs migration evidence, a blocked peer needs a retry condition',
   });
 });
 
+test('Clerk accepts fenced JSON without allowing verdicts or malformed prose through', () => {
+  const raw = '{"review":"SHIP it!","cost":"Quiet night."}';
+  for (const fence of ['```json', '```JSON', '```']) {
+    expect(parseProse([fence, raw, '```'].join('\n'))).toEqual({ cost: 'Quiet night.' });
+  }
+  expect(parseProse('```json\nnot JSON\n```')).toEqual({});
+  expect(parseProse('```json\n' + raw)).toEqual({});
+  expect(parseProse('```js\n' + raw + '\n```')).toEqual({});
+});
+
 test('report lists mergeable updates before failures and escapes untrusted output', () => {
   const { ledger, repo } = crew();
   for (const dep of ['bad', 'good']) {

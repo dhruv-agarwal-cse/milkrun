@@ -4,6 +4,7 @@ import { ShiftEnded } from '../ledger/shift.ts';
 import type { Agents } from '../agents.ts';
 import type { Job, Ledger } from '../ledger/store.ts';
 import { command, type Command } from '../tools/command.ts';
+import { parseModelJson } from './model-json.ts';
 
 export interface Reading { breakingChanges: string[]; affectsUs: boolean; callSites: string[]; notes: string }
 
@@ -77,7 +78,7 @@ function usage(job: Job, run: Command) {
 }
 
 export function parseReading(text: string): Reading {
-  const data = JSON.parse(text);
+  const data = parseModelJson(text);
   const strings = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string');
   if (!data || typeof data.affectsUs !== 'boolean' || typeof data.notes !== 'string' ||
     !strings(data.breakingChanges) || !strings(data.callSites)) throw new Error('Invalid Reader response');
